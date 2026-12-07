@@ -1,0 +1,14 @@
+# Dependabot: keeps the GitHub Actions used by this repository up to date.
+# Opens a pull request when a new version is available; review and merge it if the tests pass.
+#
+# Note: The add-on's own programs are installed with Alpine 'apk' in haoskiosk/Dockerfile,
+# which Dependabot does not support. To let Dependabot also update the Docker base image,
+# pin it to a version (instead of ':latest') and add a "docker" entry for "/haoskiosk".
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "ci"

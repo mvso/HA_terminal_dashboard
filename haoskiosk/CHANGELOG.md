@@ -51,6 +51,8 @@
 - Fixed: REST bearer token option had no name or description in the HA
   configuration page (translation used an old option name)
 - Fixed: `/health` REST endpoint used a deprecated aiohttp handler style
+- Added `SECURITY.md` (private vulnerability reporting) and Dependabot
+  configuration for GitHub Actions
 
 ## v1.3.2 - April 2026
 

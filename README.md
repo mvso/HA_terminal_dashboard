@@ -52,6 +52,7 @@ calls, and gestures should keep working.
 - Stricter default command whitelist (no file-reading commands), VNC
   always requires a password, and at most 100 screenshots are kept
 - Automated security tests (`tests/test_security.py`) run on every push
+- Security problems can be reported privately, see [SECURITY.md](https://github.com/mvso/haos-kiosk/blob/main/SECURITY.md)
 
 See `haoskiosk/CHANGELOG.md` (*v1.4.0*) for the full list.
 
