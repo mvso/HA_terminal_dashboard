@@ -30,6 +30,9 @@ A security review of the code found that this access could be abused:
 - A crafted URL could run shell commands when the browser restarted after
   load errors
 - Auto-login could type the HA password into a look-alike page
+- Every key typed in the kiosk also went to the HAOS server console
+  (`ha >` prompt) hidden behind it: typing `login` and Enter in any text
+  field opened a root shell on the server
 
 Because the kiosk sits on the server that controls my home, I want these
 holes closed. At the same time, the kiosk should be just as easy to use as
@@ -164,6 +167,13 @@ ______________________________________________________________________
 
 4. Press **Start** to run the Add-on.
 
+**Updating:** while this fork is being tested, all changes keep the version
+number 1.4.0, so Home Assistant does not offer an update. To get the latest
+code, open the add-on and click **⋮ → Rebuild** (or uninstall and install
+it again). The version shown stays 1.4.0. If the rebuild fails, the error
+is in the Supervisor log (`supervisor logs` on the HAOS console, or
+**Settings → System → Logs → Supervisor**).
+
 **If you are having trouble installing the add-on or getting displays and
 touchscreens working, please see the **TROUBLESHOOTING** section below as
 well as the original github issues page
@@ -284,6 +294,12 @@ seconds)
 
 Set the keyboard layout and language. (Default: us)
 
+While the kiosk runs, it has the keyboard to itself: keys don't also go to
+the HAOS server console behind it (see *About this fork*). When the add-on
+stops, the HAOS console gets the keyboard back. If your keyboard doesn't
+work in the kiosk, please report it (see *Xorg.conf* below for the
+keyboard settings).
+
 ### Onscreen Keyboard
 
 Display an on-screen keyboard when keyboard input expected if set to
@@ -308,6 +324,24 @@ session if set to `True`. Overwrites default settings. (Default: True)
 Append to or replace existing, default xorg.conf file.\
 Select 'Append' or 'Replace options.\
 To restore default, set to empty and select 'Append' option.
+
+If you choose 'Replace', copy the keyboard section from the default
+`xorg.conf` (shown at the start of the add-on log) into your own:
+
+```
+Section "InputClass"
+    Identifier          "evdev keyboard (exclusive)"
+    MatchIsKeyboard     "on"
+    MatchIsTouchscreen  "off"
+    MatchIsTouchpad     "off"
+    Driver              "evdev"
+    Option              "GrabDevice" "true"
+EndSection
+```
+
+Without it, everything typed in the kiosk is also typed into the HAOS
+server console behind it, including commands like `login` (root shell).
+The `libinput` driver ignores "GrabDevice", so keyboards must use `evdev`.
 
 ### Audio Sink
 
@@ -394,12 +428,14 @@ Show the Home Assistant command line (`ha`, the same commands as the `ha >`
 prompt on the HAOS server console) on half of the screen, next to the
 dashboard. (Default: off)
 
-When enabled, press **Ctrl+Alt+c** to open or close the console:
+When enabled, press **Ctrl+Alt+c** to open or close the console (use the
+*left* Alt key: on many non-US keyboards the right one is AltGr, which
+doesn't work):
 
 - Landscape screen: dashboard on the left, console on the right
 - Portrait screen: dashboard on top, console at the bottom
 
-Type commands without `ha` in front, e.g. `core info`, `addons`,
+Type commands without `ha` in front, e.g. `core info`, `apps`,
 `core restart` or `host reboot` (typing `ha core info` also works). Type
 `help` for all commands, and `exit` (or press Ctrl+Alt+c) to close the
 console and return the dashboard to full screen. Up/down arrows recall
@@ -413,8 +449,14 @@ Notes:
   Home Assistant Supervisor, like the HAOS console. Anyone at the screen
   with a keyboard can then control your HA server. Only enable this if you
   are the only one using the screen.
-- Stopping this add-on from the console (`addons stop <slug>`) closes the
-  kiosk and shows the HAOS console again. Use `addons` to find the slug.
+- Stopping this add-on from the console (`apps stop <slug>`) closes the
+  kiosk and shows the HAOS console again. Use `apps` to find the slug
+  (e.g. `280ff6b9_haoskiosk`). Older Home Assistant versions call this
+  `addons` instead of `apps`.
+- If nothing happens on Ctrl+Alt+c, check that *HA Console* is enabled and
+  look for lines starting with `[ha_console]` in the add-on log. If there
+  are none, the running add-on may be an older build: use **⋮ → Rebuild**
+  (see *Installation*).
 
 ### Gestures
 
