@@ -2,7 +2,7 @@
 
 Display HA dashboards in kiosk mode directly on your HAOS server.
 
-Version: 1.4.1 (based on HAOS-kiosk 1.3.2 by Jeff Kosowsky)
+Version: 1.4.0 (based on HAOS-kiosk 1.3.2 by Jeff Kosowsky)
 
 ## About this fork (security hardening)
 
@@ -50,7 +50,7 @@ calls, and gestures should keep working.
 - Access to Home Assistant APIs the add-on doesn't use has been removed
 - Automated security tests (`tests/test_security.py`) run on every push
 
-See `haoskiosk/CHANGELOG.md` (*v1.4.0* and later) for the full list.
+See `haoskiosk/CHANGELOG.md` (*v1.4.0*) for the full list.
 
 ## Description
 

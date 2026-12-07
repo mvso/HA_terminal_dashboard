@@ -1,7 +1,7 @@
 """-------------------------------------------------------------------------------
 # Add-on: HAOS Kiosk Display (haoskiosk)
 # File: command_security.py
-# Version: 1.4.1
+# Version: 1.4.0
 # Copyright Jeff Kosowsky
 # Date: April 2026
 # Modified by mvso, December 2026: security hardening (see README "About this fork")
@@ -25,7 +25,7 @@ import re
 import shlex
 from typing import Final
 
-__version__ = "1.4.1"
+__version__ = "1.4.0"
 
 # Control characters (e.g., newline) act as hidden command separators in the shell (tab is allowed)
 FORBIDDEN_CONTROL_CHARS_REGEX: Final[re.Pattern[str]] = re.compile(r"[\x00-\x08\x0a-\x1f\x7f]")

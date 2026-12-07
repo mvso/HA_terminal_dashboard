@@ -1,7 +1,7 @@
 """-------------------------------------------------------------------------------
 # Add-on: HAOS Kiosk Display (haoskiosk)
 # File: services.py
-# Version: 1.4.1
+# Version: 1.4.0
 # Copyright Jeff Kosowsky
 # Date: April 2026
 # Modified by mvso, December 2026: security hardening (see README "About this fork")
@@ -76,7 +76,7 @@ from aiohttp import web  #type: ignore[import-not-found] #pylint: disable=import
 from command_security import check_command_string, check_program_args, user_command_env  # Shared security checks
 
 #-------------------------------------------------------------------------------
-__version__ = "1.4.1"
+__version__ = "1.4.0"
 __author__ = "Jeff Kosowsky"
 __copyright__ = "Copyright 2025-2026 Jeff Kosowsky"
 

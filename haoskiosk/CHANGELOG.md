@@ -1,23 +1,5 @@
 # Changelog
 
-## v1.4.1 - December 2026 (mvso fork)
-
-- Security: Removed unused `homeassistant_api` and `auth_api` access from
-  the add-on, so a compromised add-on can't control Home Assistant
-- Security: `dbus-send` may only talk to the onscreen keyboard and
-  desktop notifications (could otherwise bypass the luakit URL checks)
-- Security: Gesture action commands now get the same checks as REST
-  commands (newlines, redirection, `xdotool exec`, luakit options/URLs,
-  `dbus-send` destinations, add-on secret files)
-- Security: Commands with unbalanced quotes are rejected (could previously
-  hide part of a command from the whitelist check)
-- Security: Warn in log when HA_URL sends the HA password unencrypted
-  (`http://` to another machine)
-- Shared security checks moved to `command_security.py`
-- Added automated security tests (`tests/test_security.py`) and a GitHub
-  workflow that runs them on every push
-- Pinned `actions/checkout` to a fixed commit in GitHub workflows
-
 ## v1.4.0 - December 2026 (mvso fork, based on v1.3.2)
 
 - Security: REST API rejects requests from web browsers (e.g., JavaScript
@@ -38,6 +20,21 @@
 - Warn in log when REST API is reachable from the network without a bearer
   token, or when VNC runs without a password
 - Fixed `2>&1` redirection being rejected in REST commands
+- Security: Removed unused `homeassistant_api` and `auth_api` access from
+  the add-on, so a compromised add-on can't control Home Assistant
+- Security: `dbus-send` may only talk to the onscreen keyboard and
+  desktop notifications (could otherwise bypass the luakit URL checks)
+- Security: Gesture action commands now get the same checks as REST
+  commands (newlines, redirection, `xdotool exec`, luakit options/URLs,
+  `dbus-send` destinations, add-on secret files)
+- Security: Commands with unbalanced quotes are rejected (could previously
+  hide part of a command from the whitelist check)
+- Security: Warn in log when HA_URL sends the HA password unencrypted
+  (`http://` to another machine)
+- Shared security checks moved to `command_security.py`
+- Added automated security tests (`tests/test_security.py`) and a GitHub
+  workflow that runs them on every push
+- Pinned `actions/checkout` to a fixed commit in GitHub workflows
 
 ## v1.3.2 - April 2026
 

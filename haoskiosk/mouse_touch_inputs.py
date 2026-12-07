@@ -12,7 +12,7 @@
 """-------------------------------------------------------------------------------
 # HAOS Kiosk Display — Mouse & Touch Input Engine
 # File: MouseTouchInputs
-# Version: 1.4.1
+# Version: 1.4.0
 # Copyright Jeff Kosowsky
 # Date: April 2026
 #
@@ -370,7 +370,7 @@ from Xlib import display                  #type: ignore[import-untyped] #pylint:
 from Xlib.xobject.drawable import Window  #type: ignore[import-untyped] #pylint: disable=import-error
 from command_security import check_command_string, check_program_args  # Shared security checks
 #-------------------------------------------------------------------------------
-__version__ = "1.4.1"
+__version__ = "1.4.0"
 __author__ = "Jeff Kosowsky"
 __copyright__ = "Copyright 2025-2026 Jeff Kosowsky"
 #-------------------------------------------------------------------------------

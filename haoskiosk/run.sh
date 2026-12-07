@@ -3,7 +3,7 @@
 ################################################################################
 # Add-on: HAOS Kiosk Display (haoskiosk)
 # File: run.sh
-# Version: 1.4.1
+# Version: 1.4.0
 # Copyright Jeff Kosowsky
 # Date: April 2026
 # Modified by mvso, December 2026: security hardening (see README "About this fork")
