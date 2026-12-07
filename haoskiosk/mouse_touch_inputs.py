@@ -12,7 +12,7 @@
 """-------------------------------------------------------------------------------
 # HAOS Kiosk Display — Mouse & Touch Input Engine
 # File: MouseTouchInputs
-# Version: 1.4.0
+# Version: 1.4.1
 # Copyright Jeff Kosowsky
 # Date: April 2026
 #
@@ -368,8 +368,9 @@ from functools import wraps
 from typing import Any, cast, Callable, ClassVar, Final, Iterator, NotRequired, Protocol, Self, Sequence, Type, TypeAlias, TypedDict, TypeVar
 from Xlib import display                  #type: ignore[import-untyped] #pylint: disable=import-error
 from Xlib.xobject.drawable import Window  #type: ignore[import-untyped] #pylint: disable=import-error
+from command_security import check_command_string, check_program_args  # Shared security checks
 #-------------------------------------------------------------------------------
-__version__ = "1.4.0"
+__version__ = "1.4.1"
 __author__ = "Jeff Kosowsky"
 __copyright__ = "Copyright 2025-2026 Jeff Kosowsky"
 #-------------------------------------------------------------------------------
@@ -494,17 +495,7 @@ COMPILED_BLACKLIST_REGEX: Final[re.Pattern[str]] = re.compile(
     r")$" # Always pin end
 )
 
-# Allowed Redirections
-SAFE_REDIRECT_REGEX: Final[re.Pattern[str]] = re.compile(
-    r">\s*/dev/null|"
-    r">>\s*/dev/null|"
-    r"2\s*>\s*/dev/null|"
-    r"2\s*>>\s*/dev/null|"
-    r"&\s*>\s*/dev/null|"
-    r"&\s*>>\s*/dev/null|"
-    r"2\s*>&\s*1|"
-    r"1\s*>&\s*2"
-)
+# Allowed Redirections: see SAFE_REDIRECT_REGEX in 'command_security.py'
 
 # Command separators to parse and split
 SEPARATORS: frozenset[str] = frozenset({ "&&", "||", ";", "|", "&", "$(", "${", "`", "(", "{", "[[", "((" })
@@ -1781,6 +1772,11 @@ class GestureCommand:
             if ALLOW_ALL_USER_COMMANDS:
                 return True, "All commands allowed"
 
+            # Shared checks: control characters, secret files, redirection (allowed redirections are removed)
+            ok, reason, command_str = check_command_string(command_str)
+            if not ok:
+                return False, reason
+
             # Extract all programs in the potentially compound command
             programs = set()
             parts = SEP_REGEX.split(command_str)
@@ -1790,11 +1786,14 @@ class GestureCommand:
                     continue
                 try:
                     tokens = shlex.split(part)
-                    if tokens:
-                        prog = tokens[0]
-                        programs.add(prog)
-                except (ValueError, IndexError):
-                    continue
+                except ValueError:
+                    return False, f"Could not parse command: {part}"
+                if tokens:
+                    prog = tokens[0]
+                    programs.add(prog)
+                    ok, reason = check_program_args(prog, tokens[1:])
+                    if not ok:
+                        return False, reason
 
             if not programs:
                 return False, "No programs found"

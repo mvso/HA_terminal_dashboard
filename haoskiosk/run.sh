@@ -3,7 +3,7 @@
 ################################################################################
 # Add-on: HAOS Kiosk Display (haoskiosk)
 # File: run.sh
-# Version: 1.4.0
+# Version: 1.4.1
 # Copyright Jeff Kosowsky
 # Date: April 2026
 # Modified by mvso, December 2026: security hardening (see README "About this fork")
@@ -156,6 +156,15 @@ load_config_var VNC_SERVER ""  1 #Mask password in log
 if [ -z "$HA_USERNAME" ] || [ -z "$HA_PASSWORD" ]; then
     bashio::log.error "Error: HA_USERNAME and HA_PASSWORD must be set"
     exit 1
+fi
+
+# Warn if the HA password would be sent unencrypted over the network
+# (plain 'http://' to anything other than this machine)
+if [[ "${HA_URL,,}" =~ ^http://([^/:]+) ]]; then
+    case "${BASH_REMATCH[1]}" in
+        localhost|127.*|\[::1\]|homeassistant|supervisor) ;;  # Same machine (or internal HA hostname)
+        *) bashio::log.warning "HA_URL uses unencrypted 'http://' to another machine (${BASH_REMATCH[1]}): your HA password is sent unencrypted over the network. Use 'https://' or 'http://localhost:8123' if possible." ;;
+    esac
 fi
 
 ################################################################################

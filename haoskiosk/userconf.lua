@@ -1,7 +1,7 @@
 --[=[
 Add-on: HAOS Kiosk Display (haoskiosk)
 File: userconf.lua for HA minimal browser run on server
-Version: 1.4.0
+Version: 1.4.1
 Copyright Jeff Kosowsky
 Date: April 2026
 Modified by mvso, December 2026: security hardening (see README "About this fork")

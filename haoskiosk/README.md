@@ -2,7 +2,7 @@
 
 Display HA dashboards in kiosk mode directly on your HAOS server.
 
-Version: 1.4.0 (based on HAOS-kiosk 1.3.2 by Jeff Kosowsky)
+Version: 1.4.1 (based on HAOS-kiosk 1.3.2 by Jeff Kosowsky)
 
 ## About this fork (security hardening)
 
@@ -47,7 +47,10 @@ calls, and gestures should keep working.
 - The log warns about risky settings (REST API on the network without a
   token, VNC without a password)
 
-See `haoskiosk/CHANGELOG.md` (*v1.4.0*) for the full list.
+- Access to Home Assistant APIs the add-on doesn't use has been removed
+- Automated security tests (`tests/test_security.py`) run on every push
+
+See `haoskiosk/CHANGELOG.md` (*v1.4.0* and later) for the full list.
 
 ## Description
 
@@ -343,8 +346,8 @@ Note that if you want to truly allow *all* commands, then use the wildcard
 `.*` but beware that it is DANGEROUS. If you want to disallow all commands
 set the regex to `^$`.
 
-For security, REST API commands (`run_command` and `run_commands`) are also
-subject to the following restrictions:
+For security, REST API commands (`run_command` and `run_commands`) and
+gesture action commands are also subject to the following restrictions:
 - No newlines or other control characters
 - No redirection other than to `/dev/null` or between stdout and stderr
   (e.g., `>/dev/null`, `2>&1`)
@@ -352,6 +355,9 @@ subject to the following restrictions:
 - No `xdotool exec` or `xdotool` script files
 - `luakit` only accepts URLs and the `-n` option (no `file:` or
   `javascript:` URLs)
+- `dbus-send` can only talk to the onscreen keyboard (`org.onboard.Onboard`)
+  and desktop notifications (`org.freedesktop.Notifications`)
+- Commands with unbalanced quotes are rejected
 - Secrets (HA password, REST bearer token, VNC password, Supervisor token)
   are not visible to the commands as environment variables
 

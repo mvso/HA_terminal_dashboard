@@ -1,7 +1,7 @@
 """-------------------------------------------------------------------------------
 # Add-on: HAOS Kiosk Display (haoskiosk)
 # File: services.py
-# Version: 1.4.0
+# Version: 1.4.1
 # Copyright Jeff Kosowsky
 # Date: April 2026
 # Modified by mvso, December 2026: security hardening (see README "About this fork")
@@ -73,9 +73,10 @@ from datetime import datetime
 from functools import wraps
 from typing import Any, Awaitable, cast, Callable, Final, Literal, TypedDict, TypeVar
 from aiohttp import web  #type: ignore[import-not-found] #pylint: disable=import-error
+from command_security import check_command_string, check_program_args, user_command_env  # Shared security checks
 
 #-------------------------------------------------------------------------------
-__version__ = "1.4.0"
+__version__ = "1.4.1"
 __author__ = "Jeff Kosowsky"
 __copyright__ = "Copyright 2025-2026 Jeff Kosowsky"
 
@@ -135,18 +136,6 @@ COMPILED_BLACKLIST_REGEX: Final[re.Pattern[str]] = re.compile(
     r")$" # Always pin end
 )
 
-# Allowed Redirections
-SAFE_REDIRECT_REGEX: Final[re.Pattern[str]] = re.compile(
-    r">\s*/dev/null|"
-    r">>\s*/dev/null|"
-    r"2\s*>\s*/dev/null|"
-    r"2\s*>>\s*/dev/null|"
-    r"&\s*>\s*/dev/null|"
-    r"&\s*>>\s*/dev/null|"
-    r"2\s*>&\s*1|"
-    r"1\s*>&\s*2"
-)
-
 # Command separators to parse and split
 SEPARATORS: frozenset[str] = frozenset({ "&&", "||", ";", "|", "&", "$(", "${", "`", "(", "{", "[[", "((" })
 SEP_REGEX: Final[re.Pattern[str]] = re.compile('(?:' + '|'.join(re.escape(op) for op in sorted(SEPARATORS, key=len, reverse=True)) + ')')
@@ -169,42 +158,7 @@ def is_valid_url(url: Any) -> bool:
     """Validate URL format (allows http://, https://, bare domain/IP, path, query, fragment)."""
     return isinstance(url, str) and bool(url == 'about:blank' or VALID_URL_REGEX.fullmatch(url.strip()))
 
-## Extra command restrictions (applied unless 'ALLOW_ALL_USER_COMMANDS' is True)
-# Control characters (e.g., newline) act as hidden command separators in the shell
-FORBIDDEN_CONTROL_CHARS_REGEX: Final[re.Pattern[str]] = re.compile(r"[\x00-\x08\x0a-\x1f\x7f]")
-
-# Files and paths holding add-on secrets (HA password, tokens) -- never allowed in user commands
-SENSITIVE_PATH_REGEX: Final[re.Pattern[str]] = re.compile(
-    r"options\.json|environ|x11vnc\.pass|/run/s6|/var/run/s6|(?:^|[\s'\"=:])/data(?:/|\b)|\.config/luakit|\.local/share/luakit",
-    re.IGNORECASE
-)
-
-# Environment variables holding secrets -- removed from the environment of user commands
-SECRET_ENV_VARS: Final[frozenset[str]] = frozenset({
-    "HA_PASSWORD", "REST_BEARER_TOKEN", "VNC_SERVER", "SUPERVISOR_TOKEN", "HASSIO_TOKEN",
-})
-USER_COMMAND_ENV: Final[dict[str, str]] = {k: v for k, v in os.environ.items() if k not in SECRET_ENV_VARS}
-
-LUAKIT_ALLOWED_FLAGS: Final[frozenset[str]] = frozenset({"-n", "--nonblock"})
-BLOCKED_URL_SCHEMES: Final[tuple[str, ...]] = ("file:", "javascript:", "data:", "luakit:")
-
-def check_program_args(prog: str, args: list[str]) -> tuple[bool, str]:
-    """Block arguments that turn otherwise harmless whitelisted programs into a way to run anything."""
-    base = os.path.basename(prog)
-    if base == "xdotool":
-        # 'exec' runs arbitrary programs; a file argument runs an xdotool script
-        if "exec" in args:
-            return False, "xdotool 'exec' not allowed"
-        if args and not args[0].startswith("-") and ("/" in args[0] or os.path.isfile(args[0])):
-            return False, "xdotool script files not allowed"
-    elif base == "luakit":
-        for arg in args:
-            if arg.startswith("-"):
-                if arg not in LUAKIT_ALLOWED_FLAGS:
-                    return False, f"luakit option not allowed: {arg}"
-            elif arg.lower().lstrip().startswith(BLOCKED_URL_SCHEMES):
-                return False, f"luakit URL scheme not allowed: {arg}"
-    return True, ""
+USER_COMMAND_ENV: Final[dict[str, str]] = user_command_env()  # Environment for user commands (no secrets)
 
 # --------------------------------------------------------------------------- #
 # Setup
@@ -255,16 +209,10 @@ def is_command_allowed(command_str: str) -> tuple[bool, str]:  #pylint: disable=
     if ALLOW_ALL_USER_COMMANDS:
         return True, "All commands allowed"
 
-    if FORBIDDEN_CONTROL_CHARS_REGEX.search(command_str):
-        return False, "Control characters (e.g., newlines) not allowed"
-
-    if SENSITIVE_PATH_REGEX.search(command_str):
-        return False, "Access to add-on secrets not allowed"
-
-    # Remove allowed redirections (e.g., '2>&1', '>/dev/null'); any other redirection is blocked
-    command_str = SAFE_REDIRECT_REGEX.sub(" ", command_str)
-    if "<" in command_str or ">" in command_str:
-        return False, "Redirection not allowed (other than to /dev/null or between stdout/stderr)"
+    # Shared checks: control characters, secret files, redirection (allowed redirections are removed)
+    ok, reason, command_str = check_command_string(command_str)
+    if not ok:
+        return False, reason
 
     # Extract all programs in the potentially compound command
     programs = set()
