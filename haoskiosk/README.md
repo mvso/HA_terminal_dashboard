@@ -2,7 +2,7 @@
 
 Display HA dashboards in kiosk mode directly on your HAOS server.
 
-## Author: Jeff Kosowsky (version: 1.3.2, April 2026)
+Version: 1.3.2
 
 ## About this fork (security hardening)
 
@@ -95,8 +95,7 @@ touch gesture (Quadruple 3 finger tap) to save a screenshot to
 ### If you appreciate these efforts:
 
 Support the original author (Jeff Kosowsky):
-
-[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://www.buymeacoffee.com/puterboy)
+[Buy Me a Coffee](https://www.buymeacoffee.com/puterboy)
 
 Support this fork's security work (mvso):
 
