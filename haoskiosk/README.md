@@ -45,9 +45,12 @@ calls, and gestures should keep working.
 - URLs are validated more strictly and safely quoted
 - Auto-login only fills in credentials on the exact HA login address
 - The log warns about risky settings (REST API on the network without a
-  token, VNC without a password)
-
+  token, HA password sent unencrypted, long VNC passwords)
 - Access to Home Assistant APIs the add-on doesn't use has been removed
+- The browser stays on Home Assistant: other web sites are only shown if
+  you add them to *Allowed Domains*
+- Stricter default command whitelist (no file-reading commands), VNC
+  always requires a password, and at most 100 screenshots are kept
 - Automated security tests (`tests/test_security.py`) run on every push
 
 See `haoskiosk/CHANGELOG.md` (*v1.4.0*) for the full list.
@@ -93,7 +96,7 @@ display type details)and what you did along with a complete log.
 
 Note you can use the `screenshot` REST API or keybinding (`Ctl+Alt+k`) or
 touch gesture (Quadruple 3 finger tap) to save a screenshot to
-`/media/screenshots`
+`/media/screenshots` (at most 100 are kept; the oldest are deleted first)
 
 ### If you appreciate these efforts:
 
@@ -309,6 +312,24 @@ If you change REST IP so that the REST server is reachable from your
 network, set a long random REST_BEARER_TOKEN; otherwise anyone on your
 network can change what the kiosk displays.
 
+### Allowed Domains
+
+Extra domains the kiosk browser may show besides the host in your HA URL.
+(Default: "" = only Home Assistant)
+
+Comma-separated list, e.g. `example.com, yr.no`. A domain also allows its
+subdomains (`example.com` allows `www.example.com`). Use `*` to allow any
+web page (the behavior before v1.4.0).
+
+If the browser navigates to any other page (e.g., a link on a dashboard, a
+gesture, or the `launch_url` REST API), it is sent back to your dashboard
+and a warning is written to the log. Only the page itself is checked, so
+iframes and images from other domains on a dashboard keep working.
+
+If HA URL is `localhost` or `127.0.0.1`, both of these names are allowed.
+To use other names for your HA server (e.g., `homeassistant.local`) with
+`launch_url`, add them here.
+
 ### Gestures
 
 Editable list of JSON-like key-value pairs where the key represents a
@@ -324,6 +345,11 @@ APIs.
 
 If only base name given, then path is assumed to be:
 `PATH=/bin:/usr/bin/:/usr/local/bin`
+
+Default: `date|dbus-send|echo|false|luakit|notify-send|ping|ping6|sleep|test|true|xdotool|xset`
+(Commands that read files, such as `cat`, `grep`, `head`, `tail`, `ls`,
+`tree` and `ps`, are no longer allowed by default. Add them to the regex if
+you need them.)
 
 If left blank, then all commands in `$PATH` are allowed except for those
 blacklisted as dangerous (otherwise, whitelist overrides path restrictions
@@ -363,9 +389,10 @@ gesture action commands are also subject to the following restrictions:
 
 ### VNC SERVER
 
-Launch VNC Server on port 5900 if password non-blank. If password set to
-'-', then don't require any password. This can be used to view or debug the
-kiosk remotely.
+Launch VNC Server on port 5900 if password non-blank. This can be used to
+view or debug the kiosk remotely. For security, a password is always
+required (the old `-` setting for no password is no longer supported), and
+VNC only uses the first 8 characters of the password.
 
 To view launch a vnc server (e.g., RealVNC) and point it to port 5900 on
 your homeassistant instance (e.g., `homeassistant:5900`)
@@ -499,7 +526,8 @@ screenshot. Quality only affects jpeg images
 Output format is jpeg unless optional filename ends in .bmp, .png, .pnm, or
 .tiff
 
-Screenshots are saved to `/media/screenshots`.
+Screenshots are saved to `/media/screenshots`. At most 100 screenshots are
+kept: when a new one is taken, the oldest are deleted.
 
 Usage:
 
@@ -970,10 +998,13 @@ clicking on the `X` next to them):
 "2_TOUCH_3_TAP": {"cmds": "kiosk.launch_url", "msg": "Restore default dashboard: HA_URL/HA_DASHBOARD"}
 ```
 
-- **2-Finger Quadruple Tap**: *Open Google search*
+Note: Earlier versions also opened Google search with a 2-Finger
+Quadruple Tap. This was removed since the kiosk should stay on Home
+Assistant. To add a gesture that opens another web site, add the site to
+*Allowed Domains* and add for example:
 
 ```
-"2_TOUCH_4_TAP": {"cmds": [["kiosk.lauch_url", "www.google.com"]], "msg": "Open Google search"}'
+"2_TOUCH_4_TAP": {"cmds": [["kiosk.launch_url", "www.yr.no"]], "msg": "Open weather forecast"}
 ```
 
 Note if you didn't have the built-in functions, you could have manually
@@ -995,8 +1026,6 @@ implemented the above as:
 "3_TOUCH_1_SWIPE_RIGHT": {"cmds": [["xdotool", "key", "--clearmodifiers", "ctrl+Left"]], "msg": "Go back in the history browser"}
 
 "2_TOUCH_3_TAP": {"cmds": "luakit \"$HA_URL/$HA_DASHBOARD\"", "msg": "Restore default dashboard"}
-
-"2_TOUCH_4_TAP": {"cmds": "luakit \"www.google.com\"", "msg": "Open Google search"}'
 ```
 
 ______________________________________________________________________

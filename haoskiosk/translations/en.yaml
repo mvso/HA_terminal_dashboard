@@ -108,12 +108,20 @@ configuration:
     name: "REST Port"
     description: |
       Listening port for REST API server (1024-49151) [Default: 8080]
-  rest_authorization_token:
-    name: "REST Authorization Token"
+  rest_bearer_token:
+    name: "REST Bearer Token"
     description: |
       Optional authorization token for REST API. [Default: ""]
       If set add the line `-H "Authorization: Bearer <REST_BEARER_TOKEN>"`
-      to your REST API calls.
+      to your REST API calls. Recommended; required for calls from web
+      browsers and if REST IP is reachable from your network.
+  allowed_domains:
+    name: "Allowed Domains"
+    description: |
+      Extra domains the kiosk browser may show besides your HA URL
+      (comma-separated, e.g. `example.com, yr.no`; subdomains included).
+      Other pages are sent back to the dashboard. Use `*` to allow any
+      web page. [Default: "" = only Home Assistant]
   gestures:
     name: Gesture Command List
     description: |
@@ -127,8 +135,8 @@ configuration:
   vnc_server:
     name: "VNC Server Password"
     description: |
-      Launch VNC Server on port 5900 if password non-blank. If password
-      set to '-', then don't require any password. *Use with caution*
+      Launch VNC Server on port 5900 if password non-blank. Only the first
+      8 characters are used. *Use with caution*: VNC is unencrypted
   debug_mode:
     name: "Debug Mode"
     description: |

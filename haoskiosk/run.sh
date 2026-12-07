@@ -34,6 +34,7 @@
 #         REST_PORT
 #         REST_IP
 #         REST_BEARER_TOKEN
+#         ALLOWED_DOMAINS
 #         COMMAND_WHITELIST
 #         VNC_SERVER
 #         DEBUG_MODE
@@ -148,6 +149,7 @@ load_config_var AUDIO_SINK auto
 load_config_var REST_PORT 8080
 load_config_var REST_IP "127.0.0.1"
 load_config_var REST_BEARER_TOKEN "" 1  # Mask token in log
+load_config_var ALLOWED_DOMAINS ""  # Extra domains the browser may show (besides HA_URL); "*" = any
 load_config_var COMMAND_WHITELIST "^$"  # Default is no commands allowed
 load_config_var DEBUG_MODE false
 load_config_var VNC_SERVER ""  1 #Mask password in log
@@ -400,7 +402,7 @@ cat <<'EOF' > /tmp/new_keybinds.xml
   <!-- Take screenshot: Ctrl+Alt+k -->
   <keybind key="C-A-k">
     <action name="Execute">
-      <command>sh -c 'scrot /media/screenshots/haoskiosk-$(date +"%Y%m%d_%H%M%S").jpg -q 90'</command>
+      <command>sh -c 'cd / &amp;&amp; mkdir -p /media/screenshots &amp;&amp; scrot /media/screenshots/haoskiosk-$(date +"%Y%m%d_%H%M%S").jpg -q 90; python3 -c "import command_security; command_security.prune_screenshots()"'</command>
     </action>
   </keybind>
 
@@ -655,23 +657,24 @@ if [ -n "$VNC_SERVER" ]; then
     X11VNC_OPTS="-display :0 -rfbport $VNC_PORT -forever -bg -shared -quiet"
     # Note caching and smoothing ("-ncache 10 -ncache_cr") not enabled since only works properly on some vnc viewers
 
-    bashio::log.info "Starting x11vnc server $([[ "$VNC_SERVER" == "-" ]] && echo "WITHOUT" || echo "WITH") password on port $VNC_PORT. Access at: $HOST_IP:$VNC_PORT"
-
-    if [ "$VNC_SERVER" != "-" ]; then  # Use password
-        VNC_PASSWD_FILE="/root/x11vnc.pass"
-
+    VNC_PASSWD_FILE="/root/x11vnc.pass"
+    if [ "$VNC_SERVER" = "-" ]; then  # No-password mode removed for security
+        bashio::log.error "VNC without a password ('-') is no longer supported: anyone on your network could control the kiosk and your logged-in Home Assistant session. Set a VNC password to use VNC."
+        VNC_SERVER=""
+    else
+        if [ "${#VNC_SERVER}" -gt 8 ]; then
+            bashio::log.warning "VNC only uses the first 8 characters of the VNC password"
+        fi
         # Safely create obfuscated password file
         printf '%s\n%s\ny\n' "${VNC_SERVER}" "${VNC_SERVER}" | x11vnc -storepasswd "$VNC_PASSWD_FILE" > /dev/null 2>&1
         chown root:root "$VNC_PASSWD_FILE"
         chmod 600 "$VNC_PASSWD_FILE"
 
         X11VNC_OPTS="$X11VNC_OPTS -rfbauth $VNC_PASSWD_FILE"
-
-    else  # No password
-        bashio::log.warning "VNC server running WITHOUT a password: anyone on your network can see and control the kiosk (and your logged-in Home Assistant session)"
-        X11VNC_OPTS="$X11VNC_OPTS -nopw"
+        bashio::log.info "Starting x11vnc server WITH password on port $VNC_PORT. Access at: $HOST_IP:$VNC_PORT"
     fi
-
+fi
+if [ -n "$VNC_SERVER" ]; then
     # shellcheck disable=SC2086
     x11vnc $X11VNC_OPTS 2> >(grep -v 'The VNC desktop is:' >&2)
 fi

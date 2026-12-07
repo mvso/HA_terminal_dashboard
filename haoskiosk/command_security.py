@@ -131,3 +131,29 @@ def check_program_args(prog: str, args: list[str]) -> tuple[bool, str]:
         if dest is None or not any(dest == p or dest.startswith(p + ".") for p in DBUS_ALLOWED_DEST_PREFIXES):
             return False, f"dbus-send destination not allowed: {dest}"
     return True, ""
+
+
+# --------------------------------------------------------------------------- #
+# Screenshot housekeeping (so screenshots can't fill up the disk)
+# --------------------------------------------------------------------------- #
+SCREENSHOT_DIR: Final[str] = "/media/screenshots"  # Directory to store screenshots
+MAX_SCREENSHOTS: Final[int] = 100  # Keep at most this many screenshots (oldest are deleted first)
+SCREENSHOT_EXTENSIONS: Final[tuple[str, ...]] = (".jpg", ".jpeg", ".bmp", ".png", ".pnm", ".tiff")
+
+
+def prune_screenshots(directory: str = SCREENSHOT_DIR, keep: int = MAX_SCREENSHOTS) -> list[str]:
+    """Delete the oldest screenshots so at most 'keep' remain. Returns the deleted file names."""
+    try:
+        entries = [e for e in os.scandir(directory)
+                   if e.is_file(follow_symlinks=False) and e.name.lower().endswith(SCREENSHOT_EXTENSIONS)]
+    except OSError:
+        return []
+    entries.sort(key=lambda e: e.stat(follow_symlinks=False).st_mtime, reverse=True)  # Newest first
+    deleted = []
+    for entry in entries[keep:]:
+        try:
+            os.remove(entry.path)
+            deleted.append(entry.name)
+        except OSError:
+            pass
+    return deleted

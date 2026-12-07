@@ -73,7 +73,8 @@ from datetime import datetime
 from functools import wraps
 from typing import Any, Awaitable, cast, Callable, Final, Literal, TypedDict, TypeVar
 from aiohttp import web  #type: ignore[import-not-found] #pylint: disable=import-error
-from command_security import check_command_string, check_program_args, user_command_env  # Shared security checks
+from command_security import (check_command_string, check_program_args, user_command_env,  # Shared security checks
+                              SCREENSHOT_DIR, MAX_SCREENSHOTS, prune_screenshots)
 
 #-------------------------------------------------------------------------------
 __version__ = "1.4.0"
@@ -109,7 +110,7 @@ ALLOWED_PATHS = {"/bin", "/usr/bin", "/usr/local/bin"} # Executables must be in 
 ALLOWED_PATHS_STR = ":".join(ALLOWED_PATHS)
 
 ## Commands that are white-listed -- all others are blocked (Note: set to ".*" to allow all or "" to block all)
-DEFAULT_COMMAND_WHITELIST_REGEX = r"cat|date|dbus-send|echo|false|grep|head|ls|luakit|notify-send|ping|ping6|ps|pstree|sleep|tail|test|top|tree|xdotool|xset"
+DEFAULT_COMMAND_WHITELIST_REGEX = r"date|dbus-send|echo|false|luakit|notify-send|ping|ping6|sleep|test|true|xdotool|xset"
 COMMAND_WHITELIST_REGEX = os.getenv("COMMAND_WHITELIST", DEFAULT_COMMAND_WHITELIST_REGEX).strip()
 
 COMPILED_WHITELIST_REGEX: re.Pattern[str] | None = None
@@ -537,7 +538,6 @@ async def handle_xset(data: Payload) -> dict[str, Any]:
     result = await execute_command(["xset"] + args_list, timeout=SHORT_TIMEOUT, log_prefix="xset", allow_command=True)
     return {"success": result["success"], "result": result}
 
-SCREENSHOT_DIR: str = "/media/screenshots"  # Directory to store screenshots
 @register_function("screenshot", optional=["filename", "quality", "delay"],
                    validators={
                        "filename": lambda x: x is None or (x != "" and "\0" not in x and "/" not in x),
@@ -573,6 +573,9 @@ async def handle_screenshot(data: Payload) -> dict[str, Any]:
 
     logging.info("[screenshot] Saving screenshot to %s (quality=%d)%s", full_filename, quality, f" in {delay} seconds..." if delay else "")
     result = await execute_command(cmd, timeout=delay + 10, log_prefix="screenshot", allow_command=True)
+    deleted = prune_screenshots()  # Keep at most MAX_SCREENSHOTS so screenshots can't fill the disk
+    if deleted:
+        logging.info("[screenshot] Deleted %d oldest screenshot(s) (keeping at most %d)", len(deleted), MAX_SCREENSHOTS)
     return {"success": result["success"], "result": result}
 
 ### Commands and processes
@@ -926,7 +929,9 @@ async def create_app() -> web.Application:
 
     # === Special routes ===
     # Health check — always allowed, no auth, no protection
-    app.router.add_get("/health", lambda _: web.json_response({"status": "ok"}))
+    async def health(_request: web.Request) -> web.Response:
+        return web.json_response({"status": "ok"})
+    app.router.add_get("/health", health)
 
     # Catch-all 404 — clean and safe
     async def not_found(request: web.Request) -> web.Response:

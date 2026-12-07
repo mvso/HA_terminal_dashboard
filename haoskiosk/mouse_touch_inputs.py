@@ -368,7 +368,8 @@ from functools import wraps
 from typing import Any, cast, Callable, ClassVar, Final, Iterator, NotRequired, Protocol, Self, Sequence, Type, TypeAlias, TypedDict, TypeVar
 from Xlib import display                  #type: ignore[import-untyped] #pylint: disable=import-error
 from Xlib.xobject.drawable import Window  #type: ignore[import-untyped] #pylint: disable=import-error
-from command_security import check_command_string, check_program_args  # Shared security checks
+from command_security import (check_command_string, check_program_args,  # Shared security checks
+                              SCREENSHOT_DIR, MAX_SCREENSHOTS, prune_screenshots)
 #-------------------------------------------------------------------------------
 __version__ = "1.4.0"
 __author__ = "Jeff Kosowsky"
@@ -468,7 +469,7 @@ ALLOWED_PATHS = {"/bin", "/usr/bin", "/usr/local/bin"} # Executables must be in 
 ALLOWED_PATHS_STR = ":".join(ALLOWED_PATHS)
 
 ## Commands that are white-listed -- all others are blocked (Note: set to ".*" to allow all or "" to block all)
-DEFAULT_COMMAND_WHITELIST_REGEX = r"cat|date|dbus-send|echo|false|grep|head|ls|luakit|notify-send|ping|ping6|ps|pstree|sleep|tail|test|top|tree|xdotool|xset"
+DEFAULT_COMMAND_WHITELIST_REGEX = r"date|dbus-send|echo|false|luakit|notify-send|ping|ping6|sleep|test|true|xdotool|xset"
 COMMAND_WHITELIST_REGEX = os.getenv("COMMAND_WHITELIST", DEFAULT_COMMAND_WHITELIST_REGEX).strip()
 
 COMPILED_WHITELIST_REGEX: re.Pattern[str] | None = None
@@ -683,7 +684,6 @@ def handle_display_off(timeout: int | None = None, *, _cmd_name: str = "unknown"
     cmd = ["xset", "dpms", "force", "off"]
     _run_subprocess(cmd, timeout=timeout, description=_cmd_name)
 
-SCREENSHOT_DIR: str = "/media/screenshots"  # Directory to store screenshots
 @register_function("screenshot", optional=["filename", "quality", "delay"],
                    validators={
                        "filename": lambda x: x is None or (x != "" and "\0" not in x and "/" not in x),
@@ -716,6 +716,9 @@ def handle_screenshot(filename: str | None = None, quality: int | None = None, d
 
     timeout = max(delay + 10, timeout or 0)
     _run_subprocess(cmd, timeout=timeout, description=_cmd_name)
+    deleted = prune_screenshots()  # Keep at most MAX_SCREENSHOTS so screenshots can't fill the disk
+    if deleted:
+        debug(1, f"Deleted {len(deleted)} oldest screenshot(s) (keeping at most {MAX_SCREENSHOTS})")
 
 @register_function("toggle_keyboard")
 def handle_toggle_keyboard(timeout: int | None = None, *, _cmd_name: str = "unknown") -> None:

@@ -120,10 +120,14 @@ ALLOWED_COMMANDS = [
 ]
 
 
+# Broad whitelist (the pre-1.4.0 default) so the tests check the extra protections, not just the whitelist
+BROAD_WHITELIST = "cat|date|dbus-send|echo|false|grep|head|ls|luakit|notify-send|ping|ping6|ps|pstree|sleep|tail|test|top|tree|true|xdotool|xset"
+
+
 class TestRestCommandFilter(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.rs = load_rest_server()
+        cls.rs = load_rest_server({"COMMAND_WHITELIST": BROAD_WHITELIST})
 
     def test_bypasses_blocked(self) -> None:
         with mock.patch("shutil.which", fake_which):
@@ -210,7 +214,8 @@ class TestRestMiddleware(unittest.TestCase):
 class TestGestureCommandFilter(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.mti = load_gesture_engine()
+        with mock.patch.dict(os.environ, {"COMMAND_WHITELIST": BROAD_WHITELIST}):
+            cls.mti = load_gesture_engine()
         cls.parser = next(c for c in vars(cls.mti).values()
                           if isinstance(c, type) and "_parse_command_value" in vars(c))
 
@@ -281,7 +286,82 @@ class TestUserconfLua(unittest.TestCase):
             self.assertEqual(out.split(), ["true", "false", "false"])
 
 
+@unittest.skipUnless(LUA, "no Lua interpreter")
+class TestBrowserDomainGuard(unittest.TestCase):
+    """userconf.lua: the kiosk browser only shows the HA host plus 'allowed_domains'."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        source = (ADDON / "userconf.lua").read_text()
+        block = re.search(r"^-- Domains the browser may show.*?^local home_url.*?$", source, re.S | re.M)
+        func = re.search(r"^local function is_allowed_uri\(.*?^end$", source, re.S | re.M)
+        assert block and func, "domain guard not found in userconf.lua"
+        cls.code = block.group(0) + "\n" + func.group(0)
+
+    def allowed(self, ha_url: str, allowed_domains: str, uris: list[str]) -> list[bool]:
+        assert LUA
+        lines = "\n".join(f"print(is_allowed_uri({json.dumps(u)}))" for u in uris)
+        script = (f"local ha_url = {json.dumps(ha_url)}\n"
+                  "local ha_url_base = ha_url:match('^(https?://[%w%.%-%%:]+)') or ha_url\n"
+                  f"local _getenv = os.getenv; os.getenv = function(k) if k == 'ALLOWED_DOMAINS' then return {json.dumps(allowed_domains)} end return _getenv(k) end\n"
+                  + self.code + "\n" + lines)
+        out = subprocess.run([LUA, "-e", script], capture_output=True, text=True, check=True).stdout.split()
+        return [x == "true" for x in out]
+
+    def test_default_only_ha(self) -> None:
+        uris = ["http://localhost:8123/lovelace/0", "http://127.0.0.1:8123/", "about:blank",
+                "https://www.google.com/", "http://localhost.evil.com/", "file:///etc/passwd",
+                "javascript:alert(1)", "http://evil.com/?localhost", "http://user@evil.com/"]
+        self.assertEqual(self.allowed("http://localhost:8123", "", uris),
+                         [True, True, True, False, False, False, False, False, False])
+
+    def test_allowed_domains(self) -> None:
+        uris = ["https://ha.example.com/x", "https://cam.example.org/", "https://www.yr.no/",
+                "https://yr.no.evil.com/", "https://notyr.no/", "https://other.com/"]
+        self.assertEqual(self.allowed("https://ha.example.com", "example.org, yr.no", uris),
+                         [True, True, True, False, False, False])
+
+    def test_wildcard_allows_any_web_page(self) -> None:
+        self.assertEqual(self.allowed("http://localhost:8123", "*", ["https://other.com/", "file:///etc/passwd"]),
+                         [True, False])
+
+
+class TestScreenshotLimit(unittest.TestCase):
+    def test_oldest_screenshots_deleted(self) -> None:
+        from command_security import prune_screenshots
+        with tempfile.TemporaryDirectory() as tmp:
+            for i in range(5):
+                path = Path(tmp, f"shot{i}.jpg")
+                path.write_text("x")
+                os.utime(path, (1000 + i, 1000 + i))
+            Path(tmp, "notes.txt").write_text("keep")  # Not a screenshot
+            deleted = prune_screenshots(tmp, keep=3)
+            self.assertEqual(sorted(deleted), ["shot0.jpg", "shot1.jpg"])
+            self.assertEqual(sorted(os.listdir(tmp)), ["notes.txt", "shot2.jpg", "shot3.jpg", "shot4.jpg"])
+
+
 class TestAddonConfig(unittest.TestCase):
+    def test_strict_default_whitelist(self) -> None:
+        readers = {"cat", "grep", "head", "tail", "tree", "ls", "ps", "pstree", "top"}
+        config = (ADDON / "config.yaml").read_text()
+        default = re.search(r'(?m)^  command_whitelist: "(.*)"', config)
+        assert default
+        for source in (default.group(1), load_rest_server().DEFAULT_COMMAND_WHITELIST_REGEX):
+            self.assertFalse(readers & set(source.split("|")), source)
+
+    def test_no_ingress_and_no_google_default(self) -> None:
+        config = (ADDON / "config.yaml").read_text()
+        self.assertNotRegex(config, r"(?m)^ingress:\s*true")
+        self.assertNotIn("google", config.lower())
+
+    def test_translation_keys_match_options(self) -> None:
+        config = (ADDON / "config.yaml").read_text()
+        schema = config.split("\nschema:\n", 1)[1].split("\ntranslations:", 1)[0]
+        options = set(re.findall(r"(?m)^  (\w+):", schema))
+        translated = set(re.findall(r"(?m)^  (\w+):", (ADDON / "translations" / "en.yaml").read_text()))
+        self.assertEqual(translated - options, set(), "translations for options that don't exist")
+        self.assertEqual(options - translated, set(), "options without a translation")
+
     def test_no_unused_api_access(self) -> None:
         config = (ADDON / "config.yaml").read_text()
         self.assertNotRegex(config, r"(?m)^homeassistant_api:\s*true")

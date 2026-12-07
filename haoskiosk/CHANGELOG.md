@@ -35,6 +35,22 @@
 - Added automated security tests (`tests/test_security.py`) and a GitHub
   workflow that runs them on every push
 - Pinned `actions/checkout` to a fixed commit in GitHub workflows
+- Security: New option `allowed_domains`: the kiosk browser only shows
+  Home Assistant (plus any domains listed) and goes back to the dashboard
+  otherwise. Use `*` for the old behavior. Removed the default gesture
+  that opened Google search
+- Security: Stricter default command whitelist without file-reading
+  commands (`cat`, `grep`, `head`, `tail`, `ls`, `tree`, `ps`, `pstree`,
+  `top`)
+- Security: VNC always requires a password (`-` for no password is no
+  longer supported); warn that only 8 password characters are used
+- Security: At most 100 screenshots are kept (oldest deleted first), so
+  screenshots can't fill the disk
+- Security: Removed unused `ingress` (the "Open Web UI" button led to an
+  error page)
+- Fixed: REST bearer token option had no name or description in the HA
+  configuration page (translation used an old option name)
+- Fixed: `/health` REST endpoint used a deprecated aiohttp handler style
 
 ## v1.3.2 - April 2026
 

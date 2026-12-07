@@ -76,6 +76,23 @@ ha_url = string.gsub(ha_url, "/+$", "") -- Strip trailing '/'
 local ha_url_base = ha_url:match("^(https?://[%w%.%-%%:]+)") or ha_url
 ha_url_base = string.gsub(ha_url_base, "/+$", "") -- Strip trailing '/'
 
+-- Domains the browser may show: the HA_URL host plus ALLOWED_DOMAINS (comma/space separated; "*" = any)
+-- A domain also allows its subdomains (e.g., "example.com" allows "www.example.com")
+local allow_any_domain = false
+local allowed_hosts = {}
+local function add_allowed_host(host)
+    host = (host or ""):lower():gsub("^%*?%.", ""):gsub("%.$", "")
+    if host ~= "" then allowed_hosts[#allowed_hosts + 1] = host end
+end
+add_allowed_host(ha_url_base:match("^https?://([^/:]+)"))
+if ({localhost = true, ["127.0.0.1"] = true})[allowed_hosts[1] or ""] then  -- HA on this machine: allow all its local names
+    add_allowed_host("localhost"); add_allowed_host("127.0.0.1")
+end
+for domain in (os.getenv("ALLOWED_DOMAINS") or ""):gmatch("[^,%s]+") do
+    if domain == "*" then allow_any_domain = true else add_allowed_host(domain) end
+end
+local home_url = ha_url .. "/" .. (os.getenv("HA_DASHBOARD") or "")  -- Where to go back to if a page isn't allowed
+
 local raw_dark_mode = os.getenv("DARK_MODE")
 if raw_dark_mode == nil then
     dark_mode = defaults.DARK_MODE
@@ -175,6 +192,20 @@ local function shell_quote(str) -- Quote a string for safe use as a single shell
     return "'" .. tostring(str):gsub("'", "'\\''") .. "'"
 end
 
+local function is_allowed_uri(uri) -- True if the browser may show this page (see ALLOWED_DOMAINS)
+    if not uri or uri == "" or uri == "about:blank" then return true end
+    local host = uri:lower():match("^https?://([^/?#]+)")
+    if not host then return false end  -- Only http(s) pages (no file:, data:, javascript:, luakit: ...)
+    if allow_any_domain then return true end
+    host = host:gsub("^.*@", ""):gsub(":%d+$", ""):gsub("%.$", "")  -- Strip user info, port and trailing dot
+    for _, allowed in ipairs(allowed_hosts) do
+        if host == allowed or (#host > #allowed and host:sub(-(#allowed + 1)) == "." .. allowed) then
+            return true
+        end
+    end
+    return false
+end
+
 local function single_quote_escape(str) -- Single quote strings before injection into JS
     if not str or str == "" then return str end
     str = str:gsub("\\", "\\\\")
@@ -196,6 +227,20 @@ local ha_settings_applied = setmetatable({}, { __mode = "k" }) -- Flag to track 
 
 webview.add_signal("init", function(view)
     ha_settings_applied[view] = false  -- Set theme and sidebar settings once  per view
+
+    -- Keep the kiosk on Home Assistant (and ALLOWED_DOMAINS): if the page itself navigates
+    -- elsewhere, go back to the HA dashboard. (Only the page is checked, not iframes in it)
+    view:add_signal("load-status", function(v, status)
+        if status ~= "provisional" and status ~= "redirect" and status ~= "committed" then return end
+        local uri = v.uri
+        if is_allowed_uri(uri) or uri == home_url then return end
+        msg.warn("Blocked page not in allowed domains: %s (add its domain to 'allowed_domains' to allow it)", uri)
+        v:stop()
+        luakit.idle_add(function()
+            v.uri = home_url
+            return false  -- Run once
+        end)
+    end)
 
     -- Listen for page load status events
     view:add_signal("load-status", function(v, status)  -- Note do NOT used "load-finished" since doesn't handle redirects properly
