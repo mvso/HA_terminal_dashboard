@@ -92,9 +92,15 @@ Note you can use the `screenshot` REST API or keybinding (`Ctl+Alt+k`) or
 touch gesture (Quadruple 3 finger tap) to save a screenshot to
 `/media/screenshots`
 
-### If you appreciate my efforts:
+### If you appreciate these efforts:
+
+Support the original author (Jeff Kosowsky):
 
 [![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://www.buymeacoffee.com/puterboy)
+
+Support this fork's security work (mvso):
+
+[![Support me on Ko-fi](https://storage.ko-fi.com/cdn/kofi2.png?v=3)](https://ko-fi.com/martisol)
 
 ______________________________________________________________________
 
