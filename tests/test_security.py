@@ -37,6 +37,13 @@ try:
 except ImportError:
     HAVE_AIOHTTP = False
 
+try:
+    import Xlib  # noqa: F401  # pylint: disable=unused-import
+    HAVE_XLIB = True
+except ImportError:
+    HAVE_XLIB = False
+HAVE_X_TOOLS = HAVE_XLIB and all(shutil.which(p) for p in ("Xvfb", "openbox", "xterm", "xdotool", "xprop"))
+
 LUA = next((p for p in ("lua5.1", "luajit", "lua", "lua5.4") if shutil.which(p)), None)
 
 
@@ -457,6 +464,119 @@ class TestAddonConfig(unittest.TestCase):
     def test_shared_module_in_image(self) -> None:
         self.assertIn("command_security.py", (ADDON / "Dockerfile").read_text())
 
+
+class TestKeyboardNotLeakedToServerConsole(unittest.TestCase):
+    """Keys typed in the kiosk must not also reach the HAOS console ('ha >' prompt) behind it."""
+    def test_keyboards_grabbed_with_evdev(self) -> None:
+        conf = (ADDON / "xorg.conf.default").read_text()
+        sections = re.findall(r'(?ms)^Section "InputClass"\n(.*?)^EndSection', conf)
+        keyboard = [s for s in sections if re.search(r'MatchIsKeyboard\s+"on"', s)]
+        self.assertEqual(len(keyboard), 1)
+        self.assertIs(keyboard[0], sections[-1], "keyboard section must come last (wins for combo devices)")
+        self.assertRegex(keyboard[0], r'Driver\s+"evdev"')  # libinput ignores GrabDevice
+        self.assertRegex(keyboard[0], r'Option\s+"GrabDevice"\s+"true"')
+        self.assertRegex((ADDON / "Dockerfile").read_text(), r"(?m)^\s+xf86-input-evdev \\$")
+
+
+class TestSplitScreenBuild(unittest.TestCase):
+    def test_only_packages_from_main_or_community(self) -> None:
+        # 'wmctrl' is only in Alpine 'testing', so 'apk add' failed and the add-on could not be built
+        self.assertNotIn("wmctrl", (ADDON / "Dockerfile").read_text())
+        self.assertNotIn("wmctrl", (ADDON / "ha_console.sh").read_text())
+
+    def test_scripts_in_image(self) -> None:
+        dockerfile = (ADDON / "Dockerfile").read_text()
+        for name in ("ha_console.sh", "ha_console_shell.sh", "winctl.py"):
+            with self.subTest(name=name):
+                self.assertRegex(dockerfile, rf"(?m)^COPY .*\b{re.escape(name)}\b.* /$")
+
+
+@unittest.skipUnless(HAVE_X_TOOLS, "needs Xvfb, openbox, xterm, xdotool, xprop and python-xlib")
+class TestSplitScreenConsole(unittest.TestCase):
+    """Ctrl+Alt+c in a real X server with the add-on's Openbox configuration."""
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        for name in ("ha_console.sh", "ha_console_shell.sh", "winctl.py"):
+            shutil.copy(ADDON / name, self.tmp / name)
+        home = self.tmp / "home"
+        home.mkdir()
+        self.env = dict(os.environ, HOME=str(home), HA_CONSOLE="true")
+
+        # Openbox configuration exactly as run.sh writes it (console script path adjusted)
+        run_sh = (ADDON / "run.sh").read_text()
+        rc_setup = run_sh.split("## Change key bindings\n", 1)[1].split("# Start openbox", 1)[0]
+        rc_setup = rc_setup.replace("<command>/ha_console.sh</command>", f"<command>{self.tmp}/ha_console.sh</command>")
+        subprocess.run(["bash", "-c", rc_setup], env=self.env, check=True)
+
+        # X server on a free display
+        read_fd, write_fd = os.pipe()
+        self.start(["Xvfb", "-displayfd", str(write_fd), "-screen", "0", "1280x720x24"], pass_fds=(write_fd,))
+        os.close(write_fd)
+        with os.fdopen(read_fd) as pipe:
+            self.env["DISPLAY"] = ":" + pipe.readline().strip()
+        self.oblog = self.tmp / "openbox.log"
+        self.start(["sh", "-c", f"exec openbox > {self.oblog} 2>&1"])
+        self.wait_for(lambda: "window id" in self.xprop_root("_NET_SUPPORTING_WM_CHECK"))
+        subprocess.run(["sleep", "1"], check=True)  # Let Openbox finish starting up (key grabs)
+        self.start(["xterm", "-class", "luakit", "-e", "sleep", "60"])  # Stands in for the browser
+        self.browser = self.wait_for(lambda: self.winctl("list", "luakit").split())[0]
+        # The first synthetic key press after Xvfb starts is sometimes lost: send a harmless one first
+        subprocess.run(["xdotool", "key", "shift"], env=self.env, check=True)
+        subprocess.run(["sleep", "0.5"], check=True)
+
+    def xprop_root(self, prop: str) -> str:
+        return subprocess.run(["xprop", "-root", prop], env=self.env,
+                              capture_output=True, text=True, check=True).stdout
+
+    def start(self, cmd: list[str], pass_fds: tuple[int, ...] = ()) -> None:
+        proc = subprocess.Popen(cmd, env=self.env, pass_fds=pass_fds,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.terminate)  # (Not kill: Xvfb must remove its lock file)
+
+    def wait_for(self, check, timeout: float = 10.0):  # type: ignore[no-untyped-def]
+        """Return the first true result of check() (polled until 'timeout' seconds)."""
+        for _ in range(int(timeout / 0.1)):
+            try:
+                result = check()
+            except subprocess.CalledProcessError:  # X server/window manager not ready yet
+                result = None
+            if result:
+                return result
+            subprocess.run(["sleep", "0.1"], check=True)
+        self.fail(f"timed out; openbox log:\n{self.oblog.read_text() if self.oblog.exists() else ''}")
+
+    def winctl(self, *args: str) -> str:
+        return subprocess.run([sys.executable, str(self.tmp / "winctl.py"), *args], env=self.env,
+                              capture_output=True, text=True, check=True).stdout
+
+    def geometry(self, win: str) -> tuple[int, int, int, int]:
+        out = subprocess.run(["xdotool", "getwindowgeometry", str(int(win, 16))], env=self.env,
+                             capture_output=True, text=True, check=True).stdout
+        x, y = map(int, re.search(r"Position: (-?\d+),(-?\d+)", out).groups())  # type: ignore[union-attr]
+        w, h = map(int, re.search(r"Geometry: (\d+)x(\d+)", out).groups())  # type: ignore[union-attr]
+        return x, y, w, h
+
+    def test_open_and_close(self) -> None:
+        self.assertEqual(self.winctl("geometry").split(), ["1280", "720"])
+        self.winctl("fullscreen", "on", self.browser)
+        self.wait_for(lambda: self.geometry(self.browser) == (0, 0, 1280, 720))
+        subprocess.run(["sleep", "0.5"], check=True)
+
+        # Open: browser on the left half, console on the right half
+        subprocess.run(["xdotool", "key", "ctrl+alt+c"], env=self.env, check=True)
+        console = self.wait_for(lambda: self.winctl("list", "haconsole").split())
+        self.wait_for(lambda: self.geometry(console[0])[0] >= 638 and self.geometry(self.browser)[2] <= 642)
+        self.assertGreater(self.geometry(console[0])[2], 500)
+
+        # Close: console gone, browser full screen again
+        subprocess.run(["xdotool", "key", "ctrl+alt+c"], env=self.env, check=True)
+        self.wait_for(lambda: not self.winctl("list", "haconsole").split())
+        self.wait_for(lambda: self.geometry(self.browser) == (0, 0, 1280, 720))
+        log = self.oblog.read_text()
+        self.assertIn("[ha_console] Opening console (screen 1280x720)", log)
+        self.assertIn("[ha_console] Closing console", log)
 
 if __name__ == "__main__":
     unittest.main()

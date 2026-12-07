@@ -30,13 +30,6 @@ Section "Screen"
     DefaultDepth 	24
 EndSection
 
-# General libinput catchall for keyboards
-Section "InputClass"
-    Identifier		"libinput keyboard"
-    MatchIsKeyboard 	"on"
-    Driver 		"libinput"
-    Option              "GrabDevice" "true"
-EndSection
 
 # General libinput catchall for mice and touchpads
 Section "InputClass"
@@ -54,4 +47,22 @@ Section "InputClass"
     Driver 		"libinput"
     Option 		"Tapping" "on"
     Option		"TappingDrag" "on"  # Enables tap-and-drag
+EndSection
+
+# Keyboards: 'evdev' driver with exclusive access ("GrabDevice")
+# Modified by mvso, December 2026 (see README "About this fork"):
+# Without the grab, every key typed in the kiosk is ALSO typed into the HAOS
+# server console ('ha >' prompt) hidden behind the kiosk, e.g., 'login' + Enter
+# would open a root shell on the host. The 'libinput' driver ignores
+# "GrabDevice", so keyboards use 'evdev' instead.
+# This section comes last so it also wins for devices that are both a keyboard
+# and a mouse (e.g., wireless receivers). Touchscreens and touchpads that also
+# report keys keep 'libinput' (for touch gestures and tapping).
+Section "InputClass"
+    Identifier		"evdev keyboard (exclusive)"
+    MatchIsKeyboard 	"on"
+    MatchIsTouchscreen	"off"
+    MatchIsTouchpad	"off"
+    Driver 		"evdev"
+    Option              "GrabDevice" "true"
 EndSection

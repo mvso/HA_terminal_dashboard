@@ -63,6 +63,13 @@
   SHA-256 checksums. The add-on now has admin access to the Supervisor
   (`hassio_role: admin`) for this; the token is only given to the console
 - Openbox windows have no borders or title bars (clean split screen)
+- Security: Keyboards use the `evdev` driver with exclusive access
+  ("GrabDevice"), so keys typed in the kiosk no longer also go to the HAOS
+  server console behind it (`login` + Enter typed in the kiosk opened a root
+  shell on the host). The `libinput` driver ignored "GrabDevice"
+- Fixed: add-on failed to build ('wmctrl' is not in the Alpine main or
+  community repositories). Windows are now placed by a small Python tool
+  (`winctl.py`) using the standard window manager (EWMH) messages
 
 ## v1.3.2 - April 2026
 

@@ -34,6 +34,7 @@ RUN apk update && apk add --no-cache \
      setxkbmap \
 ### Input, udev
      xf86-input-libinput \
+     xf86-input-evdev \
      libinput \
 #     libinput-tools \
      udev \
@@ -45,7 +46,6 @@ RUN apk update && apk add --no-cache \
      onboard \
      unclutter-xfixes \
      xterm \
-     wmctrl \
      ttf-dejavu \
 ### Linux utils
      bash \
@@ -81,8 +81,8 @@ COPY xorg.conf.default /etc/X11/
 COPY userconf.lua /root/.config/luakit/
 COPY translations/*.yaml /translations/
 
-COPY run.sh ha_console.sh ha_console_shell.sh /
-RUN chmod a+x /run.sh /ha_console.sh /ha_console_shell.sh
+COPY run.sh ha_console.sh ha_console_shell.sh winctl.py /
+RUN chmod a+x /run.sh /ha_console.sh /ha_console_shell.sh /winctl.py
 
 ##### Home Assistant CLI ('ha') for the split screen HA console (Ctrl+Alt+c)
 # Pinned versions with SHA-256 checksums (newer versions have no 32-bit builds)

@@ -57,6 +57,11 @@ split screen with the Home Assistant command line next to the dashboard.
   not to the browser, the REST API or gestures
 - The browser stays on Home Assistant: other web sites are only shown if
   you add them to *Allowed Domains*
+- Keys typed in the kiosk no longer also reach the HAOS server console
+  (`ha >` prompt) hidden behind it. Before, typing `login` and Enter in
+  any text field opened a root shell on the server, and every command
+  typed after that ran as root. The keyboard now goes only to the kiosk
+  while it runs; the HAOS console works as before when the add-on stops
 - Stricter default command whitelist (no file-reading commands), VNC
   always requires a password, and at most 100 screenshots are kept
 - Automated security tests (`tests/test_security.py`) run on every push
