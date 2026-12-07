@@ -56,6 +56,13 @@
 - New option `terminal_addon`: press Ctrl+Alt+h to switch between the
   dashboard and a HA terminal add-on (e.g., `core_ssh`) with the `ha`
   command line. Off by default
+- New option `ha_console`: press Ctrl+Alt+c to show the Home Assistant
+  command line (`ha`, like the HAOS console) on half of the screen next to
+  the dashboard. Off by default. Only `ha` commands can be run (no shell).
+  The `ha` CLI is downloaded at build time with pinned versions and
+  SHA-256 checksums. The add-on now has admin access to the Supervisor
+  (`hassio_role: admin`) for this; the token is only given to the console
+- Openbox windows have no borders or title bars (clean split screen)
 
 ## v1.3.2 - April 2026
 

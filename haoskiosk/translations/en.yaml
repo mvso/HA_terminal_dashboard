@@ -129,6 +129,12 @@ configuration:
       for the official "Terminal & SSH" add-on. The kiosk HA user must be
       an administrator. Anyone at the screen can then control your HA
       server. [Default: "" = off]
+  ha_console:
+    name: "HA Console (split screen)"
+    description: |
+      Press Ctrl+Alt+c to show the Home Assistant command line (`ha`, like
+      the HAOS server console) on half of the screen next to the dashboard.
+      Anyone at the screen can then control your HA server. [Default: off]
   gestures:
     name: Gesture Command List
     description: |

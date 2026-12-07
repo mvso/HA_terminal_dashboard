@@ -355,6 +355,34 @@ You can also add a gesture for it, e.g.:
 "4_TOUCH_1_TAP": {"cmds": [["xdotool", "key", "ctrl+alt+h"]], "msg": "Toggle HA terminal"}
 ```
 
+### HA Console (split screen)
+
+Show the Home Assistant command line (`ha`, the same commands as the `ha >`
+prompt on the HAOS server console) on half of the screen, next to the
+dashboard. (Default: off)
+
+When enabled, press **Ctrl+Alt+c** to open or close the console:
+
+- Landscape screen: dashboard on the left, console on the right
+- Portrait screen: dashboard on top, console at the bottom
+
+Type commands without `ha` in front, e.g. `core info`, `addons`,
+`core restart` or `host reboot` (typing `ha core info` also works). Type
+`help` for all commands, and `exit` (or press Ctrl+Alt+c) to close the
+console and return the dashboard to full screen. Up/down arrows recall
+earlier commands.
+
+Notes:
+
+- Only `ha` commands can be run. The `login` command of the HAOS console
+  (root shell on the host) is not available.
+- To use the `ha` command line, the add-on has full (admin) access to the
+  Home Assistant Supervisor, like the HAOS console. Anyone at the screen
+  with a keyboard can then control your HA server. Only enable this if you
+  are the only one using the screen.
+- Stopping this add-on from the console (`addons stop <slug>`) closes the
+  kiosk and shows the HAOS console again. Use `addons` to find the slug.
+
 ### Gestures
 
 Editable list of JSON-like key-value pairs where the key represents a
@@ -1088,6 +1116,9 @@ change).
 
 - **Ctrl+Alt+h:** *Switch between dashboard and HA terminal* (if HA
   Terminal Add-on is set)
+
+- **Ctrl+Alt+c:** *Open/close the HA console (`ha` command line) on half of
+  the screen* (if HA Console is enabled)
 
 Note that the Onbox Window manager defines many other default bindings.
 

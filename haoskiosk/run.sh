@@ -36,6 +36,7 @@
 #         REST_BEARER_TOKEN
 #         ALLOWED_DOMAINS
 #         TERMINAL_ADDON
+#         HA_CONSOLE
 #         COMMAND_WHITELIST
 #         VNC_SERVER
 #         DEBUG_MODE
@@ -152,6 +153,7 @@ load_config_var REST_IP "127.0.0.1"
 load_config_var REST_BEARER_TOKEN "" 1  # Mask token in log
 load_config_var ALLOWED_DOMAINS ""  # Extra domains the browser may show (besides HA_URL); "*" = any
 load_config_var TERMINAL_ADDON ""  # Add-on slug of HA terminal shown with Ctrl+Alt+h (e.g., core_ssh); "" = off
+load_config_var HA_CONSOLE false  # Split screen with HA console ('ha' command line) on Ctrl+Alt+c
 load_config_var COMMAND_WHITELIST "^$"  # Default is no commands allowed
 load_config_var DEBUG_MODE false
 load_config_var VNC_SERVER ""  1 #Mask password in log
@@ -408,6 +410,13 @@ cat <<'EOF' > /tmp/new_keybinds.xml
     </action>
   </keybind>
 
+  <!-- Toggle split screen with Home Assistant console ('ha' command line): Ctrl+Alt+c -->
+  <keybind key="C-A-c">
+    <action name="Execute">
+      <command>/ha_console.sh</command>
+    </action>
+  </keybind>
+
   <!-- Next window: Ctrl+Alt+Shift+Right -->
   <keybind key="C-A-S-Right">
     <action name="NextWindow">
@@ -435,6 +444,11 @@ awk -v f=/tmp/new_keybinds.xml '/<\/keyboard>/ { system("cat " f) } { print }' \
     "$RC_XML" > /tmp/rc.new.xml
 mv /tmp/rc.new.xml "$RC_XML"
 rm /tmp/new_keybinds.xml
+
+# No window borders or title bars (needed for a clean split screen, see ha_console.sh)
+awk '/<\/applications>/ { print "  <application class=\"*\" type=\"normal\"><decor>no</decor></application>" } { print }' \
+    "$RC_XML" > /tmp/rc.new.xml
+mv /tmp/rc.new.xml "$RC_XML"
 
 # Start openbox
 openbox &
@@ -644,11 +658,11 @@ pactl list short sinks | awk -v def="$sink" '{prefix = ($2 == def) ? "*" : " "; 
 ### Launch Xinput parsing...
 bashio::log.info "Starting Mouse & Touch input gesture command parsing..."
 # Note: secrets a process doesn't need are removed from its environment
-env -u REST_BEARER_TOKEN -u VNC_SERVER python3 -u /mouse_touch_inputs.py  -d 1 -w "$COMMAND_WHITELIST" &
+env -u REST_BEARER_TOKEN -u VNC_SERVER -u SUPERVISOR_TOKEN -u HASSIO_TOKEN python3 -u /mouse_touch_inputs.py  -d 1 -w "$COMMAND_WHITELIST" &
 
 #### Start  HAOSKiosk REST server
 bashio::log.info "Starting HAOSKiosk REST server..."
-env -u VNC_SERVER python3 -u /rest_server.py &
+env -u VNC_SERVER -u SUPERVISOR_TOKEN -u HASSIO_TOKEN python3 -u /rest_server.py &
 
 #### Optionally start vnc server
 if [ -n "$VNC_SERVER" ]; then
@@ -684,7 +698,7 @@ fi
 #### Start browser (or debug mode)  and wait/sleep
 if [ "$DEBUG_MODE" != true ]; then
     ### Run browser in the background and wait for process to exit
-    env -u REST_BEARER_TOKEN -u VNC_SERVER $BROWSER ${BROWSER_FLAGS:+$BROWSER_FLAGS} "$HA_URL/$HA_DASHBOARD" &
+    env -u REST_BEARER_TOKEN -u VNC_SERVER -u SUPERVISOR_TOKEN -u HASSIO_TOKEN $BROWSER ${BROWSER_FLAGS:+$BROWSER_FLAGS} "$HA_URL/$HA_DASHBOARD" &
     bashio::log.info "Launching $BROWSER browser(PID=$!): $HA_URL/$HA_DASHBOARD"
 
     count=0

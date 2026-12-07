@@ -369,6 +369,50 @@ class TestTerminalToggle(unittest.TestCase):
         self.assertIn("if is_terminal_uri(view.uri) then return end", (ADDON / "userconf.lua").read_text())
 
 
+class TestHaConsoleShell(unittest.TestCase):
+    """ha_console_shell.sh only ever runs 'ha' (never a shell) with the typed arguments."""
+
+    def run_console(self, lines: list[str]) -> list[list[str]]:
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = Path(tmp, "calls")
+            fake_ha = Path(tmp, "ha")
+            fake_ha.write_text(f"#!/bin/bash\nprintf '%s\\0' \"$@\" >> {calls}; printf '\\n' >> {calls}\n")
+            fake_ha.chmod(0o755)
+            env = {**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}", "HOME": tmp}
+            subprocess.run(["bash", str(ADDON / "ha_console_shell.sh")], input="\n".join(lines) + "\n",
+                           capture_output=True, text=True, env=env, timeout=30, check=False, cwd=tmp)
+            self.assertFalse(Path(tmp, "PWNED").exists(), "a shell command was run")
+            raw = calls.read_text() if calls.exists() else ""
+        return [[a for a in line.split("\0") if a] for line in raw.split("\n") if line]
+
+    def test_commands_and_quoting(self) -> None:
+        calls = self.run_console(["core info", "ha addons stop abc_haoskiosk",
+                                  "addons options x --options '{\"a\": 1}'", "", "exit", "core info"])
+        self.assertEqual(calls, [["banner"], ["core", "info"], ["addons", "stop", "abc_haoskiosk"],
+                                 ["addons", "options", "x", "--options", '{"a": 1}']])
+
+    def test_no_shell_injection(self) -> None:
+        tmp_marker = "touch PWNED"
+        calls = self.run_console([f"core info; {tmp_marker}", f"core $({tmp_marker})", f"core `{tmp_marker}`",
+                                  "login", "core 'unbalanced"])
+        self.assertEqual(calls[0], ["banner"])
+        self.assertEqual(calls[1], ["core", "info;", "touch", "PWNED"])  # Passed to 'ha' as plain words
+        self.assertEqual(calls[2], ["core", "$(touch", "PWNED)"])
+        self.assertEqual(calls[3], ["core", "`touch", "PWNED`"])
+        self.assertEqual(len(calls), 4)  # 'login' and invalid input don't run anything
+
+
+class TestHaCliDownload(unittest.TestCase):
+    def test_every_arch_pinned_with_checksum(self) -> None:
+        dockerfile = (ADDON / "Dockerfile").read_text()
+        arches = re.search(r"(?ms)^arch:\n(.*?)\n\n", (ADDON / "config.yaml").read_text())
+        assert arches
+        for arch in re.findall(r"- (\w+)", arches.group(1)):
+            with self.subTest(arch=arch):
+                self.assertRegex(dockerfile, rf"{arch}\)\s+CLI_VERSION=[\d.]+;\s+CLI_SHA256=[0-9a-f]{{64}} ;;")
+        self.assertIn("sha256sum -c", dockerfile)
+
+
 class TestScreenshotLimit(unittest.TestCase):
     def test_oldest_screenshots_deleted(self) -> None:
         from command_security import prune_screenshots

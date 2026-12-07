@@ -16,6 +16,8 @@ arch:
 
 startup: application
 host_network: true
+hassio_api: true
+hassio_role: admin  # Needed for the split screen HA console (ha_console), like the HAOS console
 init: false
 audio: true
 usb: true
@@ -89,6 +91,7 @@ options:
   rest_bearer_token: ""
   allowed_domains: ""
   terminal_addon: ""
+  ha_console: false
   gestures:
     - '"1_ANY_1_CORNER_TOPRIGHT": {"cmds": "kiosk.toggle_keyboard", "msg": "Toggling Onboard keyboard..."}'
     - '"[Left]_MOUSE_3_CLICK": {"cmds": "kiosk.toggle_keyboard", "msg": "Toggling Onboard keyboard..."}'
@@ -130,6 +133,7 @@ schema:
   rest_bearer_token: password
   allowed_domains: str?
   terminal_addon: str?
+  ha_console: bool
   gestures:
     - str
   command_whitelist: str
