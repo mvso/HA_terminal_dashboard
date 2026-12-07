@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.4.0 - December 2026 (mvso fork, based on v1.3.2)
 
 - Security: REST API rejects requests from web browsers (e.g., JavaScript
   on a page shown in the kiosk) unless a valid REST_BEARER_TOKEN is given

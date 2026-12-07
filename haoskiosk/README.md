@@ -2,7 +2,7 @@
 
 Display HA dashboards in kiosk mode directly on your HAOS server.
 
-Version: 1.3.2
+Version: 1.4.0 (based on HAOS-kiosk 1.3.2 by Jeff Kosowsky)
 
 ## About this fork (security hardening)
 
@@ -47,7 +47,7 @@ calls, and gestures should keep working.
 - The log warns about risky settings (REST API on the network without a
   token, VNC without a password)
 
-See `haoskiosk/CHANGELOG.md` (*Unreleased*) for the full list.
+See `haoskiosk/CHANGELOG.md` (*v1.4.0*) for the full list.
 
 ## Description
 
