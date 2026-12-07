@@ -6,6 +6,7 @@
 # Version: 1.3.2
 # Copyright Jeff Kosowsky
 # Date: April 2026
+# Modified by mvso, December 2026: security hardening (see README "About this fork")
 #
 #  Code does the following:
 #     - Import and sanity-check the following variables from HA/config.yaml

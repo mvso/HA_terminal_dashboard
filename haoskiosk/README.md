@@ -4,6 +4,51 @@ Display HA dashboards in kiosk mode directly on your HAOS server.
 
 ## Author: Jeff Kosowsky (version: 1.3.2, April 2026)
 
+## About this fork (security hardening)
+
+This is a modified version (fork) of
+[puterboy/HAOS-kiosk](https://github.com/puterboy/HAOS-kiosk) by Jeff
+Kosowsky, changed by mvso in December 2026. The changes are distributed
+under the same GNU GPL v2 license as the original.
+
+### Why I changed the code
+
+I use this add-on for one thing: showing Home Assistant dashboards on a
+screen connected directly to the HA server itself. To do that, the add-on
+runs as root with wide access to the server: host networking, admin
+privileges (`SYS_ADMIN`), access to the Home Assistant API, and the HA
+username and password used for auto-login.
+
+A security review of the code found that this access could be abused:
+
+- Any web page shown in the kiosk browser could call the add-on's local
+  REST API and, through gaps in the command whitelist, run any command as
+  root on the HA server
+- REST commands could read the HA password, the REST token, and the
+  Supervisor API token
+- A crafted URL could run shell commands when the browser restarted after
+  load errors
+- Auto-login could type the HA password into a look-alike page
+
+Because the kiosk sits on the server that controls my home, I want these
+holes closed. At the same time, the kiosk should be just as easy to use as
+before: no new required settings, and existing automations, `rest_command`
+calls, and gestures should keep working.
+
+### What changed
+
+- The REST API rejects requests from web browsers unless they carry a
+  valid REST_BEARER_TOKEN (HA `rest_command`, `curl`, and scripts are
+  unaffected)
+- The command whitelist can no longer be bypassed (see *Command Whitelist
+  Regex* below), and user commands can't see secrets
+- URLs are validated more strictly and safely quoted
+- Auto-login only fills in credentials on the exact HA login address
+- The log warns about risky settings (REST API on the network without a
+  token, VNC without a password)
+
+See `haoskiosk/CHANGELOG.md` (*Unreleased*) for the full list.
+
 ## Description
 
 Launches X-Windows on local HAOS server followed by OpenBox window manager

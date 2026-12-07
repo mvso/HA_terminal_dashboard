@@ -4,6 +4,7 @@
 # Version: 1.3.2
 # Copyright Jeff Kosowsky
 # Date: April 2026
+# Modified by mvso, December 2026: security hardening (see README "About this fork")
 
  Launch REST API server with following commands:
    POST /launch_url        {"url": "<url>"}
