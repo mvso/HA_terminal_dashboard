@@ -4,7 +4,7 @@ Display HA dashboards in kiosk mode directly on your HAOS server.
 
 Version: 1.4.0 (based on HAOS-kiosk 1.3.2 by Jeff Kosowsky)
 
-## About this fork (security hardening)
+## About this fork (security hardening and server console)
 
 This is a modified version (fork) of
 [puterboy/HAOS-kiosk](https://github.com/puterboy/HAOS-kiosk) by Jeff
@@ -13,8 +13,9 @@ under the same GNU GPL v2 license as the original.
 
 ### Why I changed the code
 
-I use this add-on for one thing: showing Home Assistant dashboards on a
-screen connected directly to the HA server itself. To do that, the add-on
+I use this add-on to show Home Assistant dashboards on a screen connected
+directly to the HA server itself, and I use the same screen myself to
+manage the server. To show the dashboards, the add-on
 runs as root with wide access to the server: host networking, admin
 privileges (`SYS_ADMIN`), access to the Home Assistant API, and the HA
 username and password used for auto-login.
@@ -35,6 +36,11 @@ holes closed. At the same time, the kiosk should be just as easy to use as
 before: no new required settings, and existing automations, `rest_command`
 calls, and gestures should keep working.
 
+The kiosk also covers the HAOS server console (the `ha >` prompt) on the
+screen, so the only way to use the console was to stop the add-on. I
+want to manage the server from the same screen, so I added an optional
+split screen with the Home Assistant command line next to the dashboard.
+
 ### What changed
 
 - The REST API rejects requests from web browsers unless they carry a
@@ -46,13 +52,32 @@ calls, and gestures should keep working.
 - Auto-login only fills in credentials on the exact HA login address
 - The log warns about risky settings (REST API on the network without a
   token, HA password sent unencrypted, long VNC passwords)
-- Access to Home Assistant APIs the add-on doesn't use has been removed
+- Access to Home Assistant APIs the add-on doesn't use has been removed.
+  The Supervisor (admin) access is only given to the optional HA console,
+  not to the browser, the REST API or gestures
 - The browser stays on Home Assistant: other web sites are only shown if
   you add them to *Allowed Domains*
 - Stricter default command whitelist (no file-reading commands), VNC
   always requires a password, and at most 100 screenshots are kept
 - Automated security tests (`tests/test_security.py`) run on every push
 - Security problems can be reported privately, see [SECURITY.md](https://github.com/mvso/haos-kiosk/blob/main/SECURITY.md)
+
+### New features
+
+All new features are off by default:
+
+- **HA Console (split screen):** press **Ctrl+Alt+c** to show the Home
+  Assistant command line (`ha`, like the HAOS console) on half of the
+  screen next to the dashboard. See *HA Console (split screen)* below
+- **HA Terminal Add-on:** press **Ctrl+Alt+h** to switch between the
+  dashboard and a terminal add-on such as *Terminal & SSH*. See *HA
+  Terminal Add-on* below
+- **Allowed Domains:** choose which other web sites the kiosk may show
+  besides Home Assistant. See *Allowed Domains* below
+
+The HA console and terminal give anyone at the screen full control of the
+HA server. They are meant for a screen that only you use, not for a kiosk
+used by others.
 
 See `haoskiosk/CHANGELOG.md` (*v1.4.0*) for the full list.
 
@@ -67,6 +92,9 @@ dashboard.
 - Supports touchscreens gestures, screen rotation, and onscreen keyboard
 - Includes REST API that can be used to control the display state and to
   send new URLs (e.g., dashboards) to the kiosk browser.
+- Optional split screen with the Home Assistant command line (`ha`) next
+  to the dashboard (Ctrl+Alt+c), and optional switching to a terminal
+  add-on (Ctrl+Alt+h)
 
 You can press `ctl-R` at any time to refresh ( reload) the browser. \
 Alternatively, you can right click (or long press touchscreen) to access
