@@ -10,6 +10,8 @@
 #   - Landscape screen: browser left, console right
 #   - Portrait screen:  browser top,  console bottom
 # Bound to Ctrl+Alt+c (see run.sh). Only active if option 'ha_console' is true.
+# Option 'ha_console_size' sets the console's share of the screen in percent
+# (width on a landscape screen, height on a portrait screen; default 50).
 # Run again (or type 'exit' in the console) to close the console and return the
 # browser to full screen.
 ################################################################################
@@ -50,6 +52,13 @@ if [ -n "$console_wins" ]; then
     exit 0
 fi
 
+# Console share of the screen in percent (20-80, otherwise 50)
+SIZE="${HA_CONSOLE_SIZE:-50}"
+if ! [[ "$SIZE" =~ ^[0-9]+$ ]] || [ "$SIZE" -lt 20 ] || [ "$SIZE" -gt 80 ]; then
+    log "Invalid ha_console_size '$SIZE' (must be 20-80), using 50"
+    SIZE=50
+fi
+
 # Screen size and layout
 read -r SCREEN_W SCREEN_H < <(winctl geometry)
 if [ -z "$SCREEN_W" ] || [ -z "$SCREEN_H" ]; then
@@ -57,14 +66,16 @@ if [ -z "$SCREEN_W" ] || [ -z "$SCREEN_H" ]; then
     exit 1
 fi
 if [ "$SCREEN_W" -ge "$SCREEN_H" ]; then  # Landscape: side by side
-    B_GEOM="0 0 $((SCREEN_W / 2)) $SCREEN_H"
-    C_X=$((SCREEN_W / 2)); C_Y=0; C_W=$((SCREEN_W - SCREEN_W / 2)); C_H=$SCREEN_H
+    B_W=$((SCREEN_W * (100 - SIZE) / 100))
+    B_GEOM="0 0 $B_W $SCREEN_H"
+    C_X=$B_W; C_Y=0; C_W=$((SCREEN_W - B_W)); C_H=$SCREEN_H
 else  # Portrait: top and bottom
-    B_GEOM="0 0 $SCREEN_W $((SCREEN_H / 2))"
-    C_X=0; C_Y=$((SCREEN_H / 2)); C_W=$SCREEN_W; C_H=$((SCREEN_H - SCREEN_H / 2))
+    B_H=$((SCREEN_H * (100 - SIZE) / 100))
+    B_GEOM="0 0 $SCREEN_W $B_H"
+    C_X=0; C_Y=$B_H; C_W=$SCREEN_W; C_H=$((SCREEN_H - B_H))
 fi
 
-log "Opening console (screen ${SCREEN_W}x${SCREEN_H})"
+log "Opening console (screen ${SCREEN_W}x${SCREEN_H}, console ${SIZE}%)"
 
 # Browser to its half of the screen
 for win in $(windows_of_class "$BROWSER_CLASS"); do

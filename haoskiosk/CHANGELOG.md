@@ -62,6 +62,8 @@
   The `ha` CLI is downloaded at build time with pinned versions and
   SHA-256 checksums. The add-on now has admin access to the Supervisor
   (`hassio_role: admin`) for this; the token is only given to the console
+- New option `ha_console_size`: the HA console's share of the screen in
+  percent (20-80, default 50)
 - Openbox windows have no borders or title bars (clean split screen)
 - Security: Keyboards use the `evdev` driver with exclusive access
   ("GrabDevice"), so keys typed in the kiosk no longer also go to the HAOS

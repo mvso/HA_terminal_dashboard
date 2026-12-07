@@ -135,6 +135,12 @@ configuration:
       Press Ctrl+Alt+c to show the Home Assistant command line (`ha`, like
       the HAOS server console) on half of the screen next to the dashboard.
       Anyone at the screen can then control your HA server. [Default: off]
+  ha_console_size:
+    name: "HA Console size (%)"
+    description: |
+      How much of the screen the HA console takes, in percent (20-80). The
+      dashboard gets the rest. Width on a landscape screen, height on a
+      portrait screen. [Default: 50]
   gestures:
     name: Gesture Command List
     description: |

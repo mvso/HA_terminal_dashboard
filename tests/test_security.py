@@ -494,6 +494,9 @@ class TestSplitScreenBuild(unittest.TestCase):
 @unittest.skipUnless(HAVE_X_TOOLS, "needs Xvfb, openbox, xterm, xdotool, xprop and python-xlib")
 class TestSplitScreenConsole(unittest.TestCase):
     """Ctrl+Alt+c in a real X server with the add-on's Openbox configuration."""
+    SIZE: str | None = None  # Option ha_console_size (None: not set, default 50%)
+    CONSOLE_X = 640          # Expected left edge of the console on the 1280x720 screen
+
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, True)
@@ -502,6 +505,9 @@ class TestSplitScreenConsole(unittest.TestCase):
         home = self.tmp / "home"
         home.mkdir()
         self.env = dict(os.environ, HOME=str(home), HA_CONSOLE="true")
+        self.env.pop("HA_CONSOLE_SIZE", None)
+        if self.SIZE is not None:
+            self.env["HA_CONSOLE_SIZE"] = self.SIZE
 
         # Openbox configuration exactly as run.sh writes it (console script path adjusted)
         run_sh = (ADDON / "run.sh").read_text()
@@ -567,16 +573,34 @@ class TestSplitScreenConsole(unittest.TestCase):
         # Open: browser on the left half, console on the right half
         subprocess.run(["xdotool", "key", "ctrl+alt+c"], env=self.env, check=True)
         console = self.wait_for(lambda: self.winctl("list", "haconsole").split())
-        self.wait_for(lambda: self.geometry(console[0])[0] >= 638 and self.geometry(self.browser)[2] <= 642)
-        self.assertGreater(self.geometry(console[0])[2], 500)
+        edge = self.CONSOLE_X
+        self.wait_for(lambda: self.geometry(console[0])[0] >= edge - 2 and self.geometry(self.browser)[2] <= edge + 2)
+        self.assertGreater(self.geometry(console[0])[2], 1280 - edge - 20)  # (xterm rounds to whole characters)
+        self.assertGreater(self.geometry(self.browser)[2], edge - 10)
 
         # Close: console gone, browser full screen again
         subprocess.run(["xdotool", "key", "ctrl+alt+c"], env=self.env, check=True)
         self.wait_for(lambda: not self.winctl("list", "haconsole").split())
         self.wait_for(lambda: self.geometry(self.browser) == (0, 0, 1280, 720))
         log = self.oblog.read_text()
-        self.assertIn("[ha_console] Opening console (screen 1280x720)", log)
+        self.assertIn("[ha_console] Opening console (screen 1280x720, console ", log)
         self.assertIn("[ha_console] Closing console", log)
+
+
+class TestSplitScreenConsoleSize(TestSplitScreenConsole):
+    """Option ha_console_size: console takes 30% of the screen width."""
+    SIZE = "30"
+    CONSOLE_X = 896  # 1280 * 70%
+
+
+class TestSplitScreenConsoleInvalidSize(TestSplitScreenConsole):
+    """Invalid ha_console_size falls back to 50%."""
+    SIZE = "95; touch PWNED"
+    CONSOLE_X = 640
+
+    def test_open_and_close(self) -> None:
+        super().test_open_and_close()
+        self.assertIn("Invalid ha_console_size", self.oblog.read_text())
 
 if __name__ == "__main__":
     unittest.main()

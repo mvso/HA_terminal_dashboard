@@ -435,6 +435,9 @@ doesn't work):
 - Landscape screen: dashboard on the left, console on the right
 - Portrait screen: dashboard on top, console at the bottom
 
+The console takes half of the screen by default. Set *HA Console size* to
+change this.
+
 Type commands without `ha` in front, e.g. `core info`, `apps`,
 `core restart` or `host reboot` (typing `ha core info` also works). Type
 `help` for all commands, and `exit` (or press Ctrl+Alt+c) to close the
@@ -457,6 +460,13 @@ Notes:
   look for lines starting with `[ha_console]` in the add-on log. If there
   are none, the running add-on may be an older build: use **⋮ → Rebuild**
   (see *Installation*).
+
+### HA Console size
+
+How much of the screen the HA console takes, in percent, from 20 to 80. The
+dashboard gets the rest. On a landscape screen this is the width, on a
+portrait screen the height. For example, `30` gives a narrow console on the
+right and leaves 70% of the screen to the dashboard. (Default: 50)
 
 ### Gestures
 
