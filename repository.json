@@ -1,5 +1,5 @@
 {
-  "name": "HAOS Kiosk Add-on Repository",
-  "url": "https://github.com/puterboy/HAOS-kiosk",
-  "maintainer": "Jeff Kosowsky"
+  "name": "HAOS Kiosk Add-on Repository (security-hardened fork)",
+  "url": "https://github.com/mvso/haos-kiosk",
+  "maintainer": "mvso (fork of HAOS-kiosk by Jeff Kosowsky)"
 }

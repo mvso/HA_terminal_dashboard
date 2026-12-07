@@ -78,11 +78,12 @@ with the display attached
 touchpad so long as its `/dev/input/eventN` number is less than 25.
 
 **NOTE:** If you encounter issues with the Add-on, please first check the
-HAOSKiosk github
+original HAOSKiosk github
 [issues page](https://github.com/puterboy/HAOS-kiosk/issues) (open and
-closed), then try the testing branch (add the following url to the
-repository: https://github.com/puterboy/HAOS-kiosk#testing). If still
-please file an
+closed). Note that the original repository (including its testing branch)
+does not include the security changes of this fork. If the problem is
+caused by this fork's security changes, please report it at
+[mvso/haos-kiosk](https://github.com/mvso/haos-kiosk); otherwise file an
 [issue on github](https://github.com/puterboy/HAOS-kiosk/issues) and
 \*\*include full details of your setup (including computer hardware and
 display type details)and what you did along with a complete log.
@@ -101,13 +102,13 @@ ______________________________________________________________________
 
 1. Click the **ADD ADD-ON REPOSITORY** button below.
 
-   [![Open your Home Assistant instance and show the add Add-on repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fputerboy%2FHAOS-kiosk)
+   [![Open your Home Assistant instance and show the add Add-on repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmvso%2Fhaos-kiosk)
 
    - Click **Add → Close** (You might need to enter the **internal IP
      address** of your Home Assistant instance first) *or* go to the
      **Add-on store**.
    - Click **⋮ → Repositories**
-   - Fill in `https://github.com/puterboy/HAOS-kiosk`
+   - Fill in `https://github.com/mvso/haos-kiosk`
    - Click **Add → Close**
 
 2. Click on the Add-on, press **Install** and wait until the Add-on is
@@ -120,7 +121,7 @@ ______________________________________________________________________
 
 **If you are having trouble installing the add-on or getting displays and
 touchscreens working, please see the **TROUBLESHOOTING** section below as
-well as the github issues page
+well as the original github issues page
 (https://github.com/puterboy/HAOS-kiosk/issues) as many common issues have
 already been addressed and resolved**
 
