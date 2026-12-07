@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- Security: REST API rejects requests from web browsers (e.g., JavaScript
+  on a page shown in the kiosk) unless a valid REST_BEARER_TOKEN is given
+- Security: Fixed REST command whitelist bypasses (newlines, redirection,
+  `xdotool exec`, `luakit` options and `file:`/`javascript:` URLs, reading
+  add-on secret files)
+- Security: Secrets are no longer visible to user REST commands or passed to
+  processes that don't need them
+- Security: `launch_url` rejects URLs containing quotes, backquotes,
+  backslashes or `<>`
+- Security: Fixed shell injection when restarting luakit after repeated page
+  load failures
+- Security: Auto-login only fills in credentials on the exact HA login URL
+  (no pattern matching of look-alike host names)
+- Security: Constant-time bearer token check; internal errors no longer
+  returned to REST callers
+- Warn in log when REST API is reachable from the network without a bearer
+  token, or when VNC runs without a password
+- Fixed `2>&1` redirection being rejected in REST commands
+
 ## v1.3.2 - April 2026
 
 - Added explicit BUILD_FROM location to Dockerfile for ha core 2026.04+

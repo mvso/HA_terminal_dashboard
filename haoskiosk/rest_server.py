@@ -27,6 +27,9 @@
  For security:
    - Defaults to listening only on 127.0.0.1 (localhost)
    - Requires REST_BEARER_TOKEN for protected commands if caller is not localhost
+   - Rejects requests sent by web pages (i.e., with an 'Origin' header) unless a valid
+     REST_BEARER_TOKEN is given, so pages shown in the browser can't call the API (CSRF)
+   - Secrets (passwords, tokens) are removed from the environment of user commands
    - Commands must:
        - Satisfy whitelist regex
        - Satisfy path restriction
@@ -52,6 +55,7 @@
 #-------------------------------------------------------------------------------
 from __future__ import annotations
 import asyncio
+import hmac
 import inspect
 import ipaddress
 import json
@@ -156,13 +160,50 @@ VALID_URL_REGEX: Final[re.Pattern[str]] = re.compile(
     r'localhost|'                     # localhost
     r'\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})'  # IPv4
     r'(?::\d{1,5})?'                  # Optional port (1-65535 max, but \d+ is fine)
-    r'(?:/?|[/?][^\s]*)?$',           # Path/query/fragment (allows #fragment, rejects spaces)
+    r'(?:/?|[/?#][^\s\'"`<>\\]*)?$',  # Path/query/fragment (rejects spaces, quotes, backquotes, <>, and backslashes)
     re.IGNORECASE
 )
 
-def is_valid_url(url: str) -> bool:
+def is_valid_url(url: Any) -> bool:
     """Validate URL format (allows http://, https://, bare domain/IP, path, query, fragment)."""
-    return bool(url == 'about:blank' or VALID_URL_REGEX.fullmatch(url.strip()))
+    return isinstance(url, str) and bool(url == 'about:blank' or VALID_URL_REGEX.fullmatch(url.strip()))
+
+## Extra command restrictions (applied unless 'ALLOW_ALL_USER_COMMANDS' is True)
+# Control characters (e.g., newline) act as hidden command separators in the shell
+FORBIDDEN_CONTROL_CHARS_REGEX: Final[re.Pattern[str]] = re.compile(r"[\x00-\x08\x0a-\x1f\x7f]")
+
+# Files and paths holding add-on secrets (HA password, tokens) -- never allowed in user commands
+SENSITIVE_PATH_REGEX: Final[re.Pattern[str]] = re.compile(
+    r"options\.json|environ|x11vnc\.pass|/run/s6|/var/run/s6|(?:^|[\s'\"=:])/data(?:/|\b)|\.config/luakit|\.local/share/luakit",
+    re.IGNORECASE
+)
+
+# Environment variables holding secrets -- removed from the environment of user commands
+SECRET_ENV_VARS: Final[frozenset[str]] = frozenset({
+    "HA_PASSWORD", "REST_BEARER_TOKEN", "VNC_SERVER", "SUPERVISOR_TOKEN", "HASSIO_TOKEN",
+})
+USER_COMMAND_ENV: Final[dict[str, str]] = {k: v for k, v in os.environ.items() if k not in SECRET_ENV_VARS}
+
+LUAKIT_ALLOWED_FLAGS: Final[frozenset[str]] = frozenset({"-n", "--nonblock"})
+BLOCKED_URL_SCHEMES: Final[tuple[str, ...]] = ("file:", "javascript:", "data:", "luakit:")
+
+def check_program_args(prog: str, args: list[str]) -> tuple[bool, str]:
+    """Block arguments that turn otherwise harmless whitelisted programs into a way to run anything."""
+    base = os.path.basename(prog)
+    if base == "xdotool":
+        # 'exec' runs arbitrary programs; a file argument runs an xdotool script
+        if "exec" in args:
+            return False, "xdotool 'exec' not allowed"
+        if args and not args[0].startswith("-") and ("/" in args[0] or os.path.isfile(args[0])):
+            return False, "xdotool script files not allowed"
+    elif base == "luakit":
+        for arg in args:
+            if arg.startswith("-"):
+                if arg not in LUAKIT_ALLOWED_FLAGS:
+                    return False, f"luakit option not allowed: {arg}"
+            elif arg.lower().lstrip().startswith(BLOCKED_URL_SCHEMES):
+                return False, f"luakit URL scheme not allowed: {arg}"
+    return True, ""
 
 # --------------------------------------------------------------------------- #
 # Setup
@@ -213,6 +254,17 @@ def is_command_allowed(command_str: str) -> tuple[bool, str]:  #pylint: disable=
     if ALLOW_ALL_USER_COMMANDS:
         return True, "All commands allowed"
 
+    if FORBIDDEN_CONTROL_CHARS_REGEX.search(command_str):
+        return False, "Control characters (e.g., newlines) not allowed"
+
+    if SENSITIVE_PATH_REGEX.search(command_str):
+        return False, "Access to add-on secrets not allowed"
+
+    # Remove allowed redirections (e.g., '2>&1', '>/dev/null'); any other redirection is blocked
+    command_str = SAFE_REDIRECT_REGEX.sub(" ", command_str)
+    if "<" in command_str or ">" in command_str:
+        return False, "Redirection not allowed (other than to /dev/null or between stdout/stderr)"
+
     # Extract all programs in the potentially compound command
     programs = set()
     parts = SEP_REGEX.split(command_str)
@@ -222,11 +274,14 @@ def is_command_allowed(command_str: str) -> tuple[bool, str]:  #pylint: disable=
             continue
         try:
             tokens = shlex.split(part)
-            if tokens:
-                prog = tokens[0]
-                programs.add(prog)
-        except (ValueError, IndexError):
-            continue
+        except ValueError:
+            return False, f"Could not parse command: {part}"
+        if tokens:
+            prog = tokens[0]
+            programs.add(prog)
+            ok, reason = check_program_args(prog, tokens[1:])
+            if not ok:
+                return False, reason
 
     if not programs:
         return False, "No programs found"
@@ -289,12 +344,16 @@ async def execute_command(command: str|list[str], *, timeout: int | None = None,
 
     logging.info("[%s] Running (%s): %s", log_prefix, "shell" if shell else "exec", repr(command))
 
+    # User-supplied commands never see secrets (passwords, tokens) in their environment
+    env = None if allow_command else USER_COMMAND_ENV
+
     async with _command_semaphore:
         if shell:
             proc = await asyncio.create_subprocess_shell(
                 cmd_str,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
+                env=env,
             )
         else: # Always use exec with list form if shell = False
             args = command if isinstance(command, list) else shlex.split(cmd_str)
@@ -302,6 +361,7 @@ async def execute_command(command: str|list[str], *, timeout: int | None = None,
                 *args,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
+                env=env,
             )
 
         _active_processes.add(proc)
@@ -851,13 +911,23 @@ async def security_middleware(
 
     if REST_BEARER_TOKEN:
         auth_header = request.headers.get("Authorization", "")
-        if auth_header != f"Bearer {REST_BEARER_TOKEN}":
+        if not hmac.compare_digest(auth_header.encode(), f"Bearer {REST_BEARER_TOKEN}".encode()):
             logging.warning("[auth] Invalid REST_BEARER_TOKEN from %s", remote_ip)
             return web.json_response(
                 {"success": False, "error": "Invalid or missing REST_BEARER_TOKEN Authorization token"},
                 status=401,)
+    elif "Origin" in request.headers or request.headers.get("Sec-Fetch-Mode", "navigate") not in ("navigate", "no-cors"):
+        # Block requests from web pages (including pages shown in the kiosk browser itself).
+        # Browsers always add 'Origin' to POSTs; HA 'rest_command', curl, and scripts don't.
+        # Without this, any web page could call the API on localhost (CSRF / DNS rebinding)
+        logging.warning("[security] Blocked browser request to %s from %s (Origin: %s)",
+                        request.path, remote_ip, request.headers.get("Origin", "none"))
+        return web.json_response({
+            "success": False,
+            "error": "Requests from web browsers require REST_BEARER_TOKEN"
+        }, status=403)
 
-    cmd_name = getattr(handler, "cmd_name")
+    cmd_name = getattr(handler, "cmd_name", None)
     if cmd_name in PROTECTED_COMMANDS:
         if  remote_ip not in ("127.0.0.1", "::1", "localhost") and REST_BEARER_TOKEN is None:
             logging.warning("[security] Blocked protected REST command '%s' from non-localhost IP: %s", cmd_name, remote_ip)
@@ -896,7 +966,7 @@ async def create_app() -> web.Application:
                 return web.json_response({"success": False, "error": "Invalid JSON payload"}, status=400)
             except Exception as e:
                 logging.exception("Handler error for %s: %s", name, str(e))
-                return web.json_response({"success": False, "Internal server error": str(e)}, status=500)
+                return web.json_response({"success": False, "error": "Internal server error (see add-on log)"}, status=500)
 
         make_handler.cmd_name = fullname  # type: ignore[attr-defined]
 
@@ -927,6 +997,9 @@ async def main() -> None:
     """Start the REST server."""
     app = await create_app()
     logging.info("Starting HAOS Kiosk REST server on http://%s:%s", REST_IP, REST_PORT)
+    if not ipaddress.ip_address(REST_IP).is_loopback and REST_BEARER_TOKEN is None:
+        logging.warning("REST server is reachable from your network WITHOUT a bearer token: "
+                        "anyone on your network can change what the kiosk shows. Set 'rest_bearer_token' to secure it.")
 
     runner = web.AppRunner(app)
     await runner.setup()

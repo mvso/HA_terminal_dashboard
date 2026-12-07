@@ -246,6 +246,15 @@ Optional authorization token for REST API. (Default: "") If set, then you
 must add line `-H "Authorization: Bearer <REST_BEARER_TOKEN>"` to REST API
 calls.
 
+For security, requests sent from a web browser (e.g., JavaScript on a web
+page, including pages shown on the kiosk itself) are rejected unless they
+include a valid REST_BEARER_TOKEN. Calls from Home Assistant `rest_command`,
+`curl`, and scripts are not affected.
+
+If you change REST IP so that the REST server is reachable from your
+network, set a long random REST_BEARER_TOKEN; otherwise anyone on your
+network can change what the kiosk displays.
+
 ### Gestures
 
 Editable list of JSON-like key-value pairs where the key represents a
@@ -282,6 +291,18 @@ The pre-defined command blacklist includes commands like:
 Note that if you want to truly allow *all* commands, then use the wildcard
 `.*` but beware that it is DANGEROUS. If you want to disallow all commands
 set the regex to `^$`.
+
+For security, REST API commands (`run_command` and `run_commands`) are also
+subject to the following restrictions:
+- No newlines or other control characters
+- No redirection other than to `/dev/null` or between stdout and stderr
+  (e.g., `>/dev/null`, `2>&1`)
+- No access to files holding add-on secrets (e.g., `/data/options.json`)
+- No `xdotool exec` or `xdotool` script files
+- `luakit` only accepts URLs and the `-n` option (no `file:` or
+  `javascript:` URLs)
+- Secrets (HA password, REST bearer token, VNC password, Supervisor token)
+  are not visible to the commands as environment variables
 
 ### VNC SERVER
 

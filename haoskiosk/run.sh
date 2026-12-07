@@ -629,11 +629,12 @@ pactl list short sinks | awk -v def="$sink" '{prefix = ($2 == def) ? "*" : " "; 
 
 ### Launch Xinput parsing...
 bashio::log.info "Starting Mouse & Touch input gesture command parsing..."
-python3 -u /mouse_touch_inputs.py  -d 1 -w "$COMMAND_WHITELIST" &
+# Note: secrets a process doesn't need are removed from its environment
+env -u REST_BEARER_TOKEN -u VNC_SERVER python3 -u /mouse_touch_inputs.py  -d 1 -w "$COMMAND_WHITELIST" &
 
 #### Start  HAOSKiosk REST server
 bashio::log.info "Starting HAOSKiosk REST server..."
-python3 -u /rest_server.py &
+env -u VNC_SERVER python3 -u /rest_server.py &
 
 #### Optionally start vnc server
 if [ -n "$VNC_SERVER" ]; then
@@ -657,6 +658,7 @@ if [ -n "$VNC_SERVER" ]; then
         X11VNC_OPTS="$X11VNC_OPTS -rfbauth $VNC_PASSWD_FILE"
 
     else  # No password
+        bashio::log.warning "VNC server running WITHOUT a password: anyone on your network can see and control the kiosk (and your logged-in Home Assistant session)"
         X11VNC_OPTS="$X11VNC_OPTS -nopw"
     fi
 
@@ -667,7 +669,7 @@ fi
 #### Start browser (or debug mode)  and wait/sleep
 if [ "$DEBUG_MODE" != true ]; then
     ### Run browser in the background and wait for process to exit
-    $BROWSER ${BROWSER_FLAGS:+$BROWSER_FLAGS} "$HA_URL/$HA_DASHBOARD" &
+    env -u REST_BEARER_TOKEN -u VNC_SERVER $BROWSER ${BROWSER_FLAGS:+$BROWSER_FLAGS} "$HA_URL/$HA_DASHBOARD" &
     bashio::log.info "Launching $BROWSER browser(PID=$!): $HA_URL/$HA_DASHBOARD"
 
     count=0

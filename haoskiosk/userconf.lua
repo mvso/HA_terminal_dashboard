@@ -166,6 +166,14 @@ unique_instance.open_link_in_current_tab  = true
 
 -- -----------------------------------------------------------------------
 -- Helper functions
+local function starts_with(str, prefix) -- Plain (non-pattern) prefix test, so '.' or '-' in URLs can't match other characters
+    return str ~= nil and str:sub(1, #prefix) == prefix
+end
+
+local function shell_quote(str) -- Quote a string for safe use as a single shell argument
+    return "'" .. tostring(str):gsub("'", "'\\''") .. "'"
+end
+
 local function single_quote_escape(str) -- Single quote strings before injection into JS
     if not str or str == "" then return str end
     str = str:gsub("\\", "\\\\")
@@ -210,9 +218,9 @@ webview.add_signal("init", function(view)
                    while kill -0 %d 2>/dev/null; do sleep 0.1; done;
                    sleep 2;
                    rm -f /tmp/luakit-%d-* 2>/dev/null;
-                   luakit '%s' &
+                   luakit %s &
                    echo "New Luakit PID=$!") &
-                ]], luakit_pid, luakit_pid, luakit_pid, url)
+                ]], luakit_pid, luakit_pid, luakit_pid, shell_quote(url))
                 os.execute(cmd)
             end
 
@@ -243,7 +251,8 @@ webview.add_signal("init", function(view)
 
         -- Set up auto-login for Home Assistant
         -- Check if current URL matches the Home Assistant auth page
-        if v.uri:match("^" .. ha_url_base .. "/auth/authorize%?response_type=code") then
+        -- Note: plain prefix match (not a Lua pattern) so credentials are only ever typed into the real HA login page
+        if starts_with(v.uri, ha_url_base .. "/auth/authorize?response_type=code") then
             msg.info("Authorizing: %s", v.uri) -- DEBUG
             -- JavaScript to auto-fill and submit the login form
             local js_auto_login = string.format([[
@@ -292,8 +301,8 @@ webview.add_signal("init", function(view)
 
         -- Set Home Assistant theme and sidebar visibility after dashboard load
         if not ha_settings_applied[v] -- Check if not set yet and current URL starts with ha_url but not an auth page
-           and (v.uri .. "/"):match("^" .. ha_url_base .. "/") -- Note ha_url was stripped of trailing slashes
-           and not v.uri:match("^" .. ha_url_base .. "/auth/") then
+           and starts_with(v.uri .. "/", ha_url_base .. "/") -- Note ha_url was stripped of trailing slashes
+           and not starts_with(v.uri, ha_url_base .. "/auth/") then
 
             local js_settings = string.format([[
                 try {
