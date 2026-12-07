@@ -331,6 +331,30 @@ If HA URL is `localhost` or `127.0.0.1`, both of these names are allowed.
 To use other names for your HA server (e.g., `homeassistant.local`) with
 `launch_url`, add them here.
 
+### HA Terminal Add-on
+
+Show a Home Assistant terminal (with the `ha` command line) on the kiosk
+screen. (Default: "" = off)
+
+Set this to the slug of an installed terminal add-on, e.g. `core_ssh` for
+the official **Terminal & SSH** add-on. Then press **Ctrl+Alt+h** to switch
+between the dashboard and the terminal. The terminal opens in its own tab,
+so both keep running while you switch, and the terminal is never
+auto-refreshed.
+
+Requirements and caution:
+
+- The terminal add-on must be installed and running
+- The HA user of the kiosk (HA Username) must be an **administrator**
+- Anyone with access to the screen and a keyboard can then control your
+  HA server. Only use this if you are the only one using the screen.
+
+You can also add a gesture for it, e.g.:
+
+```
+"4_TOUCH_1_TAP": {"cmds": [["xdotool", "key", "ctrl+alt+h"]], "msg": "Toggle HA terminal"}
+```
+
 ### Gestures
 
 Editable list of JSON-like key-value pairs where the key represents a
@@ -1061,6 +1085,9 @@ change).
 - **Ctl+Alt+Shift+Right:** *Next window* (Also: **Alt+Tab**)
 
 - **Ctrl+Alt+k:** *Take screenshot and save to /media/screenshots*
+
+- **Ctrl+Alt+h:** *Switch between dashboard and HA terminal* (if HA
+  Terminal Add-on is set)
 
 Note that the Onbox Window manager defines many other default bindings.
 

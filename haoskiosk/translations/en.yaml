@@ -122,6 +122,13 @@ configuration:
       (comma-separated, e.g. `example.com, yr.no`; subdomains included).
       Other pages are sent back to the dashboard. Use `*` to allow any
       web page. [Default: "" = only Home Assistant]
+  terminal_addon:
+    name: "HA Terminal Add-on"
+    description: |
+      Slug of a terminal add-on to show with Ctrl+Alt+h, e.g. `core_ssh`
+      for the official "Terminal & SSH" add-on. The kiosk HA user must be
+      an administrator. Anyone at the screen can then control your HA
+      server. [Default: "" = off]
   gestures:
     name: Gesture Command List
     description: |

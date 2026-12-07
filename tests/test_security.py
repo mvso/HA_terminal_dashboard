@@ -326,6 +326,49 @@ class TestBrowserDomainGuard(unittest.TestCase):
                          [True, False])
 
 
+@unittest.skipUnless(LUA, "no Lua interpreter")
+class TestTerminalToggle(unittest.TestCase):
+    """userconf.lua: Ctrl+Alt+h switches between the dashboard and the HA terminal tab."""
+
+    def run_toggle(self, terminal_addon: str, tabs: list[str], current: int, presses: int = 1) -> str:
+        assert LUA
+        source = (ADDON / "userconf.lua").read_text()
+        parts = [re.search(rf"^local function {name}\(.*?^end$", source, re.S | re.M) for name in
+                 ("starts_with", "is_terminal_uri", "toggle_terminal")]
+        term = re.search(r"^-- Optional HA terminal.*?^local terminal_url = .*?$", source, re.S | re.M)
+        assert all(parts) and term
+        script = (f"local ha_url_base = 'http://localhost:8123'; local home_url = 'http://localhost:8123/lovelace'\n"
+                  "local msg = {info = function() end, warn = function(...) print('WARN') end}\n"
+                  f"local _getenv = os.getenv; os.getenv = function(k) if k == 'TERMINAL_ADDON' then return {json.dumps(terminal_addon)} end return _getenv(k) end\n"
+                  + term.group(0) + "\n" + "\n".join(p.group(0) for p in parts if p) + "\n"
+                  f"local tabs = {{}}; for _, u in ipairs({{{', '.join(json.dumps(t) for t in tabs)}}}) do tabs[#tabs+1] = {{uri = u}} end\n"
+                  f"local cur = {current}\n"
+                  "local w = {tabs = {children = tabs, current = function() return cur end}}\n"
+                  "function w:goto_tab(i) cur = i end\n"
+                  "function w:new_tab(u, o) tabs[#tabs+1] = {uri = u}; if o and o.switch then cur = #tabs end end\n"
+                  f"for _ = 1, {presses} do toggle_terminal(w) end\n"
+                  "local out = {}; for i, t in ipairs(tabs) do out[#out+1] = (i == cur and '*' or '') .. t.uri end\n"
+                  "print(table.concat(out, ' '))")
+        return subprocess.run([LUA, "-e", script], capture_output=True, text=True, check=True).stdout.strip()
+
+    def test_disabled_by_default(self) -> None:
+        self.assertEqual(self.run_toggle("", ["http://localhost:8123/lovelace"], 1),
+                         "WARN\n*http://localhost:8123/lovelace")
+
+    def test_open_and_switch_back_and_forth(self) -> None:
+        dash, term = "http://localhost:8123/lovelace", "http://localhost:8123/hassio/ingress/core_ssh"
+        self.assertEqual(self.run_toggle("core_ssh", [dash], 1, 1), f"{dash} *{term}")  # Opens terminal tab
+        self.assertEqual(self.run_toggle("core_ssh", [dash], 1, 2), f"*{dash} {term}")  # Back to dashboard
+        self.assertEqual(self.run_toggle("core_ssh", [dash], 1, 3), f"{dash} *{term}")  # Same terminal tab again
+
+    def test_slug_is_sanitized(self) -> None:
+        out = self.run_toggle("core_ssh/../../x?y", ["http://localhost:8123/lovelace"], 1)
+        self.assertIn("http://localhost:8123/hassio/ingress/core_sshxy", out)
+
+    def test_terminal_never_auto_refreshed(self) -> None:
+        self.assertIn("if is_terminal_uri(view.uri) then return end", (ADDON / "userconf.lua").read_text())
+
+
 class TestScreenshotLimit(unittest.TestCase):
     def test_oldest_screenshots_deleted(self) -> None:
         from command_security import prune_screenshots

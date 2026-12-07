@@ -93,6 +93,11 @@ for domain in (os.getenv("ALLOWED_DOMAINS") or ""):gmatch("[^,%s]+") do
 end
 local home_url = ha_url .. "/" .. (os.getenv("HA_DASHBOARD") or "")  -- Where to go back to if a page isn't allowed
 
+-- Optional HA terminal (e.g., the "Terminal & SSH" add-on), shown with Ctrl+Alt+h
+-- TERMINAL_ADDON is the add-on slug (e.g., "core_ssh"); empty = disabled
+local terminal_addon = (os.getenv("TERMINAL_ADDON") or ""):gsub("[^%w_%-]", "")
+local terminal_url = terminal_addon ~= "" and (ha_url_base .. "/hassio/ingress/" .. terminal_addon) or nil
+
 local raw_dark_mode = os.getenv("DARK_MODE")
 if raw_dark_mode == nil then
     dark_mode = defaults.DARK_MODE
@@ -186,6 +191,38 @@ unique_instance.open_link_in_current_tab  = true
 -- Helper functions
 local function starts_with(str, prefix) -- Plain (non-pattern) prefix test, so '.' or '-' in URLs can't match other characters
     return str ~= nil and str:sub(1, #prefix) == prefix
+end
+
+local function is_terminal_uri(uri) -- True if this is the HA terminal page (never auto-refreshed)
+    return terminal_url ~= nil and starts_with(uri, terminal_url)
+end
+
+local function toggle_terminal(w) -- Switch between the HA terminal tab and the dashboard (keeps both loaded)
+    if not terminal_url then
+        msg.warn("HA terminal not enabled: set 'terminal_addon' (e.g., core_ssh) in the add-on configuration")
+        return
+    end
+    local current = w.tabs:current()
+    local terminal_tab, other_tab
+    for i, view in ipairs(w.tabs.children) do
+        if is_terminal_uri(view.uri) then
+            terminal_tab = terminal_tab or i
+        else
+            other_tab = other_tab or i  -- First non-terminal tab (normally the dashboard)
+        end
+    end
+    if terminal_tab and terminal_tab == current then  -- In terminal: go back to the dashboard
+        if other_tab then
+            w:goto_tab(other_tab)
+        else
+            w:new_tab(home_url, { switch = true })
+        end
+    elseif terminal_tab then  -- Terminal already open: show it
+        w:goto_tab(terminal_tab)
+    else  -- Open terminal in a new tab
+        msg.info("Opening HA terminal: %s", terminal_url)
+        w:new_tab(terminal_url, { switch = true })
+    end
 end
 
 local function shell_quote(str) -- Quote a string for safe use as a single shell argument
@@ -498,6 +535,7 @@ webview.add_signal("init", function(view)
                     end
 
 		    if not view.uri or view.uri == "about:blank" then return end
+		    if is_terminal_uri(view.uri) then return end  -- Never reload the terminal (would end the session)
 
 		    --[=[ COMMENT-OUT if not testing visibility
 		    if not page_visible then
@@ -586,6 +624,9 @@ modes.add_binds("all", {
     { "<Control-Mod1-w>",               "Open new window",                      function() window.new() end },
 --    { "<Control-Mod1-Shift-w>",         "Close current window",                 function(w) w:close_win() end },
     { "<Control-Mod1-Shift-w>",         "Close current window",                 function(w) close_win_not_last(w) end },
+
+    -- HA terminal (if 'terminal_addon' is set)
+    { "<Control-Mod1-h>",               "Toggle HA terminal",                   function(w) toggle_terminal(w) end },
 
     -- Tab navigation
     { "<Control-Mod1-Left>",            "Go to previous tab",                  function(w) w:prev_tab() end },

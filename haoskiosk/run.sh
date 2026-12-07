@@ -35,6 +35,7 @@
 #         REST_IP
 #         REST_BEARER_TOKEN
 #         ALLOWED_DOMAINS
+#         TERMINAL_ADDON
 #         COMMAND_WHITELIST
 #         VNC_SERVER
 #         DEBUG_MODE
@@ -150,6 +151,7 @@ load_config_var REST_PORT 8080
 load_config_var REST_IP "127.0.0.1"
 load_config_var REST_BEARER_TOKEN "" 1  # Mask token in log
 load_config_var ALLOWED_DOMAINS ""  # Extra domains the browser may show (besides HA_URL); "*" = any
+load_config_var TERMINAL_ADDON ""  # Add-on slug of HA terminal shown with Ctrl+Alt+h (e.g., core_ssh); "" = off
 load_config_var COMMAND_WHITELIST "^$"  # Default is no commands allowed
 load_config_var DEBUG_MODE false
 load_config_var VNC_SERVER ""  1 #Mask password in log

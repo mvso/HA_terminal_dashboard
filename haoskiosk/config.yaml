@@ -88,6 +88,7 @@ options:
   rest_port: 8080
   rest_bearer_token: ""
   allowed_domains: ""
+  terminal_addon: ""
   gestures:
     - '"1_ANY_1_CORNER_TOPRIGHT": {"cmds": "kiosk.toggle_keyboard", "msg": "Toggling Onboard keyboard..."}'
     - '"[Left]_MOUSE_3_CLICK": {"cmds": "kiosk.toggle_keyboard", "msg": "Toggling Onboard keyboard..."}'
@@ -128,6 +129,7 @@ schema:
   rest_port: int(1024,49151)
   rest_bearer_token: password
   allowed_domains: str?
+  terminal_addon: str?
   gestures:
     - str
   command_whitelist: str

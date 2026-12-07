@@ -53,6 +53,9 @@
 - Fixed: `/health` REST endpoint used a deprecated aiohttp handler style
 - Added `SECURITY.md` (private vulnerability reporting) and Dependabot
   configuration for GitHub Actions
+- New option `terminal_addon`: press Ctrl+Alt+h to switch between the
+  dashboard and a HA terminal add-on (e.g., `core_ssh`) with the `ha`
+  command line. Off by default
 
 ## v1.3.2 - April 2026
 
