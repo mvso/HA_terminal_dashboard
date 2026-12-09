@@ -568,7 +568,8 @@ class TestSplitScreenConsole(unittest.TestCase):
                 if self.oblog.read_text().count(expected) > before:
                     return
                 subprocess.run(["sleep", "0.1"], check=True)
-        keymap = subprocess.run(["xmodmap", "-pm"], env=self.env, capture_output=True, text=True).stdout
+        keymap = subprocess.run(["xmodmap", "-pm"], env=self.env, capture_output=True,
+                                text=True).stdout if shutil.which("xmodmap") else "(xmodmap not installed)"
         self.fail(f"Ctrl+Alt+c did not reach Openbox; modifiers:\n{keymap}\n{self.oblog.read_text()}")
 
     def winctl(self, *args: str) -> str:

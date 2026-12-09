@@ -10,7 +10,7 @@ jobs:
       - name: Install test dependencies
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q lua5.1 xvfb openbox xterm xdotool x11-utils
+          sudo apt-get install -y -q lua5.1 xvfb openbox xterm xdotool x11-utils x11-xserver-utils
           python3 -m pip install --quiet aiohttp python-xlib
       - name: Run security tests
         run: python3 -m unittest discover -s tests -v
