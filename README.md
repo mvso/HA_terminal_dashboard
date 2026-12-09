@@ -1,15 +1,44 @@
-# HAOS-kiosk
+# HA Terminal Dashboard
 
-Display HA dashboards in kiosk mode directly on your HAOS server.
+Home Assistant dashboards and the Home Assistant terminal on the screen of
+your HA server itself.
 
 Version: 1.4.0 (based on HAOS-kiosk 1.3.2 by Jeff Kosowsky)
 
-## About this fork (security hardening and server console)
+## What this is
 
-This is a modified version (fork) of
+HA Terminal Dashboard is a Home Assistant add-on that turns the screen of
+your Home Assistant server into a dashboard viewer *and* a terminal. It is
+made for people who run Home Assistant OS on a machine with its own screen
+and keyboard, for example an old laptop:
+
+- The screen shows your Home Assistant dashboards in full screen, with
+  auto-login, touch gestures and an onscreen keyboard
+- Press **Ctrl+Alt+c** to show the Home Assistant command line (`ha`) next
+  to the dashboard, on a part of the screen you choose
+- Press **Ctrl+Alt+h** to swap between the dashboard and a terminal add-on
+  (e.g. *Terminal & SSH*)
+
+So you can watch your home and manage the server from the same screen,
+without stopping the add-on or connecting from another computer. The
+terminal features are off by default; turn them on in the *Configuration*
+tab (see *HA Console (split screen)* and *HA Terminal Add-on* below).
+
+**Not for public spaces.** With the terminal features on, anyone at the
+screen can control your Home Assistant server (restart it, stop add-ons,
+change settings). Use this add-on on a screen that only you and people you
+trust can reach, not as a public kiosk, for example in a shop, a lobby or a
+shared hallway.
+
+## Based on HAOS-kiosk
+
+This add-on started as a fork of
 [puterboy/HAOS-kiosk](https://github.com/puterboy/HAOS-kiosk) by Jeff
-Kosowsky, changed by mvso in December 2026. The changes are distributed
-under the same GNU GPL v2 license as the original.
+Kosowsky, a kiosk mode browser for HAOS. It has since been hardened for
+security and has gained terminal features, so it now has a different
+purpose: a dashboard viewer and terminal for the server's own screen,
+rather than a kiosk for others. Changed by mvso in December 2026. The
+changes are distributed under the same GNU GPL v2 license as the original.
 
 ### Why I changed the code
 
@@ -68,7 +97,7 @@ split screen with the Home Assistant command line next to the dashboard.
 - Stricter default command whitelist (no file-reading commands), VNC
   always requires a password, and at most 100 screenshots are kept
 - Automated security tests (`tests/test_security.py`) run on every push
-- Security problems can be reported privately, see [SECURITY.md](https://github.com/mvso/haos-kiosk/blob/main/SECURITY.md)
+- Security problems can be reported privately, see [SECURITY.md](https://github.com/mvso/HA_terminal_dashboard/blob/main/SECURITY.md)
 
 ### New features
 
@@ -126,7 +155,7 @@ original HAOSKiosk github
 closed). Note that the original repository (including its testing branch)
 does not include the security changes of this fork. If the problem is
 caused by this fork's security changes, please report it at
-[mvso/haos-kiosk](https://github.com/mvso/haos-kiosk); otherwise file an
+[mvso/HA_terminal_dashboard](https://github.com/mvso/HA_terminal_dashboard); otherwise file an
 [issue on github](https://github.com/puterboy/HAOS-kiosk/issues) and
 \*\*include full details of your setup (including computer hardware and
 display type details)and what you did along with a complete log.
@@ -150,14 +179,19 @@ ______________________________________________________________________
 
 1. Click the **ADD ADD-ON REPOSITORY** button below.
 
-   [![Open your Home Assistant instance and show the add Add-on repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmvso%2Fhaos-kiosk)
+   [![Open your Home Assistant instance and show the add Add-on repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmvso%2FHA_terminal_dashboard)
 
    - Click **Add → Close** (You might need to enter the **internal IP
      address** of your Home Assistant instance first) *or* go to the
      **Add-on store**.
    - Click **⋮ → Repositories**
-   - Fill in `https://github.com/mvso/haos-kiosk`
+   - Fill in `https://github.com/mvso/HA_terminal_dashboard`
    - Click **Add → Close**
+
+   If you added this repository before it was renamed (as
+   `https://github.com/mvso/haos-kiosk`), keep it as it is: the old address
+   still works. Removing it and adding the new address would install the
+   add-on again as a new add-on, without your settings.
 
 2. Click on the Add-on, press **Install** and wait until the Add-on is
    installed.
@@ -295,7 +329,7 @@ seconds)
 Set the keyboard layout and language. (Default: us)
 
 While the kiosk runs, it has the keyboard to itself: keys don't also go to
-the HAOS server console behind it (see *About this fork*). When the add-on
+the HAOS server console behind it (see *Based on HAOS-kiosk*). When the add-on
 stops, the HAOS console gets the keyboard back. If your keyboard doesn't
 work in the kiosk, please report it (see *Xorg.conf* below for the
 keyboard settings).

@@ -3,7 +3,7 @@
 # Add-on: HAOS Kiosk Display (haoskiosk)
 # File: ha_console_shell.sh
 # Version: 1.4.0
-# Added by mvso, December 2026 (see README "About this fork")
+# Added by mvso, December 2026 (see README "Based on HAOS-kiosk")
 #
 # Interactive Home Assistant command line, like the 'ha >' prompt on the HAOS
 # console. Runs inside the split screen console window (see ha_console.sh).

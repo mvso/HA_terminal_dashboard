@@ -3,7 +3,7 @@
 # Add-on: HAOS Kiosk Display (haoskiosk)
 # File: ha_console.sh
 # Version: 1.4.0
-# Added by mvso, December 2026 (see README "About this fork")
+# Added by mvso, December 2026 (see README "Based on HAOS-kiosk")
 #
 # Toggle split screen: kiosk browser on one half of the screen and the Home
 # Assistant server console ('ha' command line) on the other half.

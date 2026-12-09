@@ -50,7 +50,7 @@ Section "InputClass"
 EndSection
 
 # Keyboards: 'evdev' driver with exclusive access ("GrabDevice")
-# Modified by mvso, December 2026 (see README "About this fork"):
+# Modified by mvso, December 2026 (see README "Based on HAOS-kiosk"):
 # Without the grab, every key typed in the kiosk is ALSO typed into the HAOS
 # server console ('ha >' prompt) hidden behind the kiosk, e.g., 'login' + Enter
 # would open a root shell on the host. The 'libinput' driver ignores

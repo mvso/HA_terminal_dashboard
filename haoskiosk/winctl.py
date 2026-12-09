@@ -3,7 +3,7 @@
 # Add-on: HAOS Kiosk Display (haoskiosk)
 # File: winctl.py
 # Version: 1.4.0
-# Added by mvso, December 2026 (see README "About this fork")
+# Added by mvso, December 2026 (see README "Based on HAOS-kiosk")
 
  Small window control tool for the split screen HA console (ha_console.sh).
  Talks to the window manager (Openbox) using the standard EWMH messages, like

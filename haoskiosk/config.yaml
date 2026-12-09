@@ -1,11 +1,11 @@
 ---
-name: "HAOS Kiosk Display"
+name: "HA Terminal Dashboard"
 description: |
-  Start X server and browser on local HAOS server and display dashboards in
-  kiosk mode (Jeff Kosowsky)
+  Home Assistant dashboards and the HA terminal on the HA server's own
+  screen. Not for public spaces (based on HAOS-kiosk by Jeff Kosowsky)
 version: "1.4.0"
 slug: "haoskiosk"
-url: https://github.com/mvso/haos-kiosk/tree/main/haoskiosk
+url: https://github.com/mvso/HA_terminal_dashboard/tree/main/haoskiosk
 
 arch:
   - aarch64

@@ -4,7 +4,7 @@
 # Version: 1.4.0
 # Copyright Jeff Kosowsky
 # Date: April 2026
-# Modified by mvso, December 2026: security hardening (see README "About this fork")
+# Modified by mvso, December 2026: security hardening (see README "Based on HAOS-kiosk")
 ################################################################################
 
 ARG BUILD_FROM=ghcr.io/home-assistant/base:latest

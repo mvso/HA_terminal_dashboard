@@ -4,7 +4,7 @@ File: userconf.lua for HA minimal browser run on server
 Version: 1.4.0
 Copyright Jeff Kosowsky
 Date: April 2026
-Modified by mvso, December 2026: security hardening (see README "About this fork")
+Modified by mvso, December 2026: security hardening (see README "Based on HAOS-kiosk")
 
 Code does the following:
     - Sets browser window to fullscreen

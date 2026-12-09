@@ -1,8 +1,8 @@
 # Security Policy
 
-This repository is a security-hardened fork of
+HA Terminal Dashboard is based on
 [puterboy/HAOS-kiosk](https://github.com/puterboy/HAOS-kiosk). See
-"About this fork" in the [README](README.md) for what was changed and why.
+"Based on HAOS-kiosk" in the [README](README.md) for what was changed and why.
 
 ## Supported versions
 

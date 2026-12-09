@@ -1,6 +1,11 @@
 # Changelog
 
-## v1.4.0 - December 2026 (mvso fork, based on v1.3.2)
+## v1.4.0 - December 2026 (mvso, based on HAOS-kiosk v1.3.2)
+
+- Renamed to **HA Terminal Dashboard** (repository
+  `mvso/HA_terminal_dashboard`): a dashboard viewer and terminal for the HA
+  server's own screen, not meant for public spaces. The add-on id
+  (`haoskiosk`) is unchanged, so existing installs and settings are kept
 
 - Security: REST API rejects requests from web browsers (e.g., JavaScript
   on a page shown in the kiosk) unless a valid REST_BEARER_TOKEN is given

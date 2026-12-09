@@ -4,7 +4,7 @@
 # Version: 1.4.0
 # Copyright Jeff Kosowsky
 # Date: April 2026
-# Modified by mvso, December 2026: security hardening (see README "About this fork")
+# Modified by mvso, December 2026: security hardening (see README "Based on HAOS-kiosk")
 
  Shared security checks for user-supplied shell commands, used by both
  'rest_server.py' (REST API commands) and 'mouse_touch_inputs.py' (gesture commands).

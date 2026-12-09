@@ -1,5 +1,5 @@
 {
-  "name": "HAOS Kiosk Add-on Repository (security-hardened fork)",
-  "url": "https://github.com/mvso/haos-kiosk",
-  "maintainer": "mvso (fork of HAOS-kiosk by Jeff Kosowsky)"
+  "name": "HA Terminal Dashboard",
+  "url": "https://github.com/mvso/HA_terminal_dashboard",
+  "maintainer": "mvso (based on HAOS-kiosk by Jeff Kosowsky)"
 }
