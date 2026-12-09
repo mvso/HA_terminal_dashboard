@@ -536,22 +536,26 @@ class TestSplitScreenConsole(unittest.TestCase):
                               capture_output=True, text=True, check=True).stdout
 
     def start(self, cmd: list[str], pass_fds: tuple[int, ...] = ()) -> None:
-        proc = subprocess.Popen(cmd, env=self.env, pass_fds=pass_fds,
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        out = open(self.tmp / f"{Path(cmd[0]).name}.log", "ab")  # pylint: disable=consider-using-with
+        self.addCleanup(out.close)
+        proc = subprocess.Popen(cmd, env=self.env, pass_fds=pass_fds, stdout=out, stderr=subprocess.STDOUT)
         self.addCleanup(proc.wait)
         self.addCleanup(proc.terminate)  # (Not kill: Xvfb must remove its lock file)
 
     def wait_for(self, check, timeout: float = 10.0):  # type: ignore[no-untyped-def]
         """Return the first true result of check() (polled until 'timeout' seconds)."""
+        last_error = ""
         for _ in range(int(timeout / 0.1)):
             try:
                 result = check()
-            except subprocess.CalledProcessError:  # X server/window manager not ready yet
-                result = None
+            except subprocess.CalledProcessError as e:  # X server/window manager not ready yet
+                result, last_error = None, f"{e.cmd}: {e.stderr}"
             if result:
                 return result
             subprocess.run(["sleep", "0.1"], check=True)
-        self.fail(f"timed out; openbox log:\n{self.oblog.read_text() if self.oblog.exists() else ''}")
+        logs = "\n".join(f"--- {log.name}:\n{log.read_text(errors='replace')[-2000:]}"
+                         for log in sorted(self.tmp.glob("*.log")))
+        self.fail(f"timed out; last error: {last_error}\n{logs}")
 
     def winctl(self, *args: str) -> str:
         return subprocess.run([sys.executable, str(self.tmp / "winctl.py"), *args], env=self.env,
