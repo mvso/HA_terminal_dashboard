@@ -17,6 +17,7 @@ import json
 import os
 import re
 import shutil
+import site
 import subprocess
 import sys
 import tempfile
@@ -504,7 +505,8 @@ class TestSplitScreenConsole(unittest.TestCase):
             shutil.copy(ADDON / name, self.tmp / name)
         home = self.tmp / "home"
         home.mkdir()
-        self.env = dict(os.environ, HOME=str(home), HA_CONSOLE="true")
+        # (Keep Python packages installed with 'pip --user' visible after changing HOME, as on GitHub Actions)
+        self.env = dict(os.environ, HOME=str(home), HA_CONSOLE="true", PYTHONUSERBASE=site.getuserbase())
         self.env.pop("HA_CONSOLE_SIZE", None)
         if self.SIZE is not None:
             self.env["HA_CONSOLE_SIZE"] = self.SIZE
