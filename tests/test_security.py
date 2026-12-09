@@ -508,6 +508,9 @@ class TestSplitScreenConsole(unittest.TestCase):
         # (Keep Python packages installed with 'pip --user' visible after changing HOME, as on GitHub Actions)
         self.env = dict(os.environ, HOME=str(home), HA_CONSOLE="true", PYTHONUSERBASE=site.getuserbase())
         self.env.pop("HA_CONSOLE_SIZE", None)
+        # Openbox must read ~/.config/openbox/rc.xml, as in the add-on (GitHub Actions sets XDG_CONFIG_HOME)
+        for var in ("XDG_CONFIG_HOME", "XDG_CONFIG_DIRS"):
+            self.env.pop(var, None)
         if self.SIZE is not None:
             self.env["HA_CONSOLE_SIZE"] = self.SIZE
 
