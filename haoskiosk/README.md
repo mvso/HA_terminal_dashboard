@@ -142,7 +142,7 @@ Support the original author (Jeff Kosowsky):
 
 Support this fork's security work (mvso):
 
-[![Support me on Ko-fi](https://storage.ko-fi.com/cdn/kofi2.png?v=3)](https://ko-fi.com/martisol)
+[![Support me on Ko-fi](https://storage.ko-fi.com/cdn/kofi2.png?v=3)](https://ko-fi.com/by_mvso)
 
 ______________________________________________________________________
 
