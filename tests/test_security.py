@@ -559,6 +559,18 @@ class TestSplitScreenConsole(unittest.TestCase):
                          for log in sorted(self.tmp.glob("*.log")))
         self.fail(f"timed out; last error: {last_error}\n{logs}")
 
+    def press_ctrl_alt_c(self, expected: str) -> None:
+        """Press Ctrl+Alt+c until Openbox runs ha_console.sh (synthetic keys in Xvfb are sometimes lost)."""
+        before = self.oblog.read_text().count(expected)
+        for _ in range(5):
+            subprocess.run(["xdotool", "key", "ctrl+alt+c"], env=self.env, check=True)
+            for _ in range(20):
+                if self.oblog.read_text().count(expected) > before:
+                    return
+                subprocess.run(["sleep", "0.1"], check=True)
+        keymap = subprocess.run(["xmodmap", "-pm"], env=self.env, capture_output=True, text=True).stdout
+        self.fail(f"Ctrl+Alt+c did not reach Openbox; modifiers:\n{keymap}\n{self.oblog.read_text()}")
+
     def winctl(self, *args: str) -> str:
         return subprocess.run([sys.executable, str(self.tmp / "winctl.py"), *args], env=self.env,
                               capture_output=True, text=True, check=True).stdout
@@ -577,7 +589,7 @@ class TestSplitScreenConsole(unittest.TestCase):
         subprocess.run(["sleep", "0.5"], check=True)
 
         # Open: browser on the left half, console on the right half
-        subprocess.run(["xdotool", "key", "ctrl+alt+c"], env=self.env, check=True)
+        self.press_ctrl_alt_c("Opening console")
         console = self.wait_for(lambda: self.winctl("list", "haconsole").split())
         edge = self.CONSOLE_X
         self.wait_for(lambda: self.geometry(console[0])[0] >= edge - 2 and self.geometry(self.browser)[2] <= edge + 2)
@@ -585,7 +597,7 @@ class TestSplitScreenConsole(unittest.TestCase):
         self.assertGreater(self.geometry(self.browser)[2], edge - 10)
 
         # Close: console gone, browser full screen again
-        subprocess.run(["xdotool", "key", "ctrl+alt+c"], env=self.env, check=True)
+        self.press_ctrl_alt_c("Closing console")
         self.wait_for(lambda: not self.winctl("list", "haconsole").split())
         self.wait_for(lambda: self.geometry(self.browser) == (0, 0, 1280, 720))
         log = self.oblog.read_text()
